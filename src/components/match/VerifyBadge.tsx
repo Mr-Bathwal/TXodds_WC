@@ -1,19 +1,17 @@
 // FILE: src/components/match/VerifyBadge.tsx - THE "VERIFIED ON-CHAIN" BADGE (click to open a
 // details popover)
-// KEYWORDS: Merkle root anchored on Solana (published by TxLINE), proof depth, explorer link, local
-// open/closed state, NonNullable<> utility type, conditional rendering.
-// HONEST NOTE: the badge DISPLAYS the root / publish time / proof size that the server fetched (see
+// NOTE: the badge DISPLAYS the root / publish time / proof size that the server fetched (see
 // fetchVerification in txline/live.ts) and links to the on-chain program;
 // the app does not itself recompute the Merkle proof in the browser, so 'Verified' means 'a root is
 // published on-chain', not 'this page re-verified it'.
 // 'use client': local state for the popover.
-// HONEST NOTE (cross-Q): this badge DISPLAYS the anchor details (Merkle root, publish time, proof
-// depth, cluster) and links to the Solana explorer - it does not itself verify the Merkle proof in
-// the browser. With the mock feed the signature/root are generated fake values, so the explorer
-// link would not show a real transaction.
-// CROSS-Q (brief): WHY a click-popover and not a tooltip?  A: it has a link inside, which needs to
-// stay open and be clickable (and works on touch). WHY `??` for the explorer URL?  A: prefer the
-// URL given by the data source, otherwise build a transaction URL from the signature.
+// NOTE: this badge DISPLAYS the anchor details (Merkle root, publish time, proof depth, cluster)
+// and links to the Solana explorer - it does not itself verify the Merkle proof in the browser.
+// With the mock feed the signature/root are generated fake values, so the explorer link would not
+// show a real transaction.
+// DESIGN NOTE: WHY a click-popover and not a tooltip? It has a link inside, which needs to stay
+// open and be clickable (and works on touch). WHY `??` for the explorer URL? Prefer the URL given
+// by the data source, otherwise build a transaction URL from the signature.
 "use client";
 
 // useState holds whether the popover is open.

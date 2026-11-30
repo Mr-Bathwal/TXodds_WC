@@ -2,16 +2,13 @@
 // FILE: src/lib/theme.tsx  -  THEME SYSTEM (3 colour themes) via React Context + <html data-theme>
 // + localStorage
 // =====================================================================================
-// KEYWORDS: createContext / useContext (Context API), Provider component, useEffect (read/write
-// localStorage), document.documentElement.dataset.theme (CSS variable switch), THREE colours as hex
-// because WebGL shaders cannot read CSS variables.
 // FLOW: user clicks the header button -> cycle() -> setName(next) -> effect writes data-theme on
 // <html> (CSS variables change instantly) + saves to localStorage -> 3D scenes read theme.three.*
 // from context.
-// CROSS-Q: WHY Context and not Redux/props?  A: tiny global value read in a few places (Header, 3D
-// scenes); Context is enough. WHY keep colours for 3D in JS?  A: three.js materials need real
-// colour values, not var(--x). WHY a brief flash of the default theme on load?  A: localStorage is
-// not readable on the server, so the first render uses 'night' and the saved theme is applied right
+// DESIGN NOTE: WHY Context and not Redux/props? Tiny global value read in a few places (Header, 3D
+// scenes); Context is enough. WHY keep colours for 3D in JS? Three.js materials need real colour
+// values, not var(--x). WHY a brief flash of the default theme on load? LocalStorage is not
+// readable on the server, so the first render uses 'night' and the saved theme is applied right
 // after hydration.
 // 'use client': uses state, effects and localStorage.
 "use client";
@@ -99,8 +96,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Setting data-theme on <html> makes the matching CSS variable block in globals.css apply
     // instantly.
     document.documentElement.dataset.theme = name;
-    // Save the choice. HONEST NOTE: no try/catch, so it would throw if storage is blocked (private
-    // mode).
+    // Save the choice. NOTE: no try/catch, so it would throw if storage is blocked (private mode).
     localStorage.setItem(KEY, name);
   }, [name]);
 

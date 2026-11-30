@@ -1,16 +1,12 @@
 // =====================================================================================
 // FILE: src/app/layout.tsx  -  THE ROOT LAYOUT: wraps EVERY page (App Router)
 // =====================================================================================
-// KEYWORDS: Server Component (no 'use client'), export const metadata (SEO / OpenGraph), export
-// const viewport, next/font/google (self-hosted fonts exposed as CSS variables), provider nesting
-// (Wallet -> Theme -> Cursor/Background/SmoothScroll), {children} slot, next/dynamic code-
-// splitting.
 // PROVIDER ORDER (outer -> inner): WalletProvider (Solana wallet context) > ThemeProvider (theme
 // context) > CustomCursor + GlobalBackground (3D) + SmoothScroll > Header + <main>{children}</main>
 // + Footer.
-// CROSS-Q: WHY is this a Server Component?  A: it only composes providers and static markup;
-// metadata can only be exported from a Server Component. WHY providers here?  A: the layout
-// persists across route changes, so wallet/theme state is not reset on navigation.
+// DESIGN NOTE: WHY is this a Server Component? It only composes providers and static markup;
+// metadata can only be exported from a Server Component. WHY providers here? The layout persists
+// across route changes, so wallet/theme state is not reset on navigation.
 // Types for the metadata/viewport exports (type-only imports are erased at build time).
 import type { Metadata, Viewport } from "next";
 // next/font/google: downloads the fonts at BUILD time and self-hosts them (no runtime request to

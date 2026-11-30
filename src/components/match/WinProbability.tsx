@@ -1,16 +1,14 @@
 // FILE: src/components/match/WinProbability.tsx - WIN PROBABILITY BAR derived from the live 1X2
 // ODDS
-// KEYWORDS: implied probability = 1 / decimal odds, normalisation (remove the bookmaker margin by
-// dividing by the sum), rounding fix so the three numbers add to exactly 100,
 // early return for finished matches, width-based bar with CSS transitions. The percentages move
 // whenever the polled odds change.
 // 'use client'.
 // STATUS NOTE: this component is imported by app/match/[id]/page.tsx but NOT rendered there (the
 // momentum chart and stats panel cover the same ground), so it is currently unused code.
-// CROSS-Q (brief): WHY normalise by the total?  A: bookmaker odds include a margin (overround), so
-// raw implied probabilities add up to more than 100%; dividing by the sum gives 'de-margined'
-// probabilities. WHY give the rounding remainder to AWAY?  A: three rounded numbers could sum to 99
-// or 101; assigning the remainder to one side guarantees exactly 100.
+// DESIGN NOTE: WHY normalise by the total? Bookmaker odds include a margin (overround), so raw
+// implied probabilities add up to more than 100%; dividing by the sum gives 'de-margined'
+// probabilities. WHY give the rounding remainder to AWAY? Three rounded numbers could sum to 99 or
+// 101; assigning the remainder to one side guarantees exactly 100.
 "use client";
 
 // Fixture type.

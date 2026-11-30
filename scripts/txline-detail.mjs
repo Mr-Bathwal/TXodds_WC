@@ -3,8 +3,6 @@
 // carries for one finished match (lineups, possession tags, shot outcomes, player names, proof
 // sizes, meta events)
 // =====================================================================================
-// KEYWORDS: exploration script used to decide which fields live.ts can map; clip() truncates JSON
-// for readable logs; fixture id 18241006 is hard-coded (a finished match with a full history).
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";

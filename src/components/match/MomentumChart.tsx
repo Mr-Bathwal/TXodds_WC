@@ -2,16 +2,13 @@
 // FILE: src/components/match/MomentumChart.tsx  -  THE "MOMENTUM" CHART on the match page (inline
 // SVG, no chart library)
 // =====================================================================================
-// KEYWORDS: hand-written SVG (viewBox, <path d="M...L...">, <line>, <circle>), coordinate mapping
-// functions x(i) / y(pct), hover scrubbing (onMouseMove -> getBoundingClientRect -> state), three
-// variants chosen by match state, useMemo, area fill with <linearGradient>.
 // THREE MODES (the MomentumChart wrapper picks): scheduled -> PreMatchMomentum (flat 50% line +
 // 'Match not started'); fixture.oddsHistory has >= 3 points -> MarketMomentum (REAL win-probability
 // line from TxLINE odds history); otherwise -> SimulatedMomentum (per-minute bars from
 // computeMomentum - a SEEDED RANDOM WALK that spikes around goals, NOT real data).
-// CROSS-Q: WHY SVG by hand instead of Recharts/Chart.js?  A: tiny and fully styled with CSS
-// variables, no extra dependency or bundle weight. WHY viewBox + w-full?  A: the drawing scales to
-// any width while coordinates stay in a fixed 900x230 space.
+// DESIGN NOTE: WHY SVG by hand instead of Recharts/Chart.js? Tiny and fully styled with CSS
+// variables, no extra dependency or bundle weight. WHY viewBox + w-full? The drawing scales to any
+// width while coordinates stay in a fixed 900x230 space.
 // 'use client': mouse handlers and state.
 "use client";
 

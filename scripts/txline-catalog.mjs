@@ -2,8 +2,6 @@
 // FILE: scripts/txline-catalog.mjs  -  DEV SCRIPT: catalogue the TxLINE API (competitions, fixture
 // fields, odds markets, score actions, validation endpoints)
 // =====================================================================================
-// KEYWORDS: API discovery, Set/Map for de-duplicating values, try/catch per request, epoch-day
-// parameters (days since 1970), hard-coded fixture id 18241006 as a rich sample.
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";

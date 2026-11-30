@@ -2,13 +2,11 @@
 // FILE: src/components/three/ballTexture.ts  -  PROCEDURAL FOOTBALL TEXTURE (drawn with the 2D
 // canvas API, no image file)
 // =====================================================================================
-// KEYWORDS: HTML <canvas> 2D context, THREE.CanvasTexture, equirectangular (2:1) map wrapped around
-// a sphere, hexagon web + black pentagons, sRGB colour space, anisotropy.
 // USED BY: MiniBall.tsx (the ball on /matches). NOTE: FootballScene.tsx contains its own identical
 // copy of this function (duplicate code - FootballScene itself is currently not imported by any
 // page).
-// CROSS-Q: WHY draw a texture in code?  A: no external asset to download, always sharp enough, and
-// fully themeable. WHY a canvas size of 1024x512?  A: a sphere's UV map is 2:1 (360 deg x 180 deg).
+// DESIGN NOTE: WHY draw a texture in code? No external asset to download, always sharp enough, and
+// fully themeable. WHY a canvas size of 1024x512? A sphere's UV map is 2:1 (360 deg x 180 deg).
 // three.js namespace (needs a browser: it creates a <canvas>).
 import * as THREE from "three";
 

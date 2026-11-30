@@ -2,13 +2,9 @@
 // FILE: src/components/three/TrophyScene.tsx  -  GOLDEN TROPHY 3D SCENE   [NOT CURRENTLY IMPORTED
 // BY ANY PAGE - unused/experimental]
 // =====================================================================================
-// KEYWORDS: THREE.LatheGeometry (a 2D profile curve revolved around the Y axis = a vase/cup shape),
-// THREE.SplineCurve, MeshPhysicalMaterial (metalness 1 + clearcoat = polished gold), hover -> spin
-// impulse that decays + eases back to front-facing pose, responsive placement from state.viewport,
-// Bloom.
-// CROSS-Q: WHY a lathe?  A: a trophy is rotationally symmetric, so one profile curve spun 360
-// degrees is a few lines of code instead of a 3D model file. WHY impulse + decay?  A: spin velocity
-// is the state; each frame it decays toward 0 (lerp) so the motion feels physical.
+// DESIGN NOTE: WHY a lathe? A trophy is rotationally symmetric, so one profile curve spun 360
+// degrees is a few lines of code instead of a 3D model file. WHY impulse + decay? Spin velocity is
+// the state; each frame it decays toward 0 (lerp) so the motion feels physical.
 // 'use client': WebGL.
 "use client";
 

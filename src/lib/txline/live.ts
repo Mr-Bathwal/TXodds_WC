@@ -1,12 +1,6 @@
 // =====================================================================================
 // FILE: src/lib/txline/live.ts  -  THE LIVE TxLINE DATA CLIENT (server-side only, ~1,000 lines)
 // =====================================================================================
-// KEYWORDS: TxLINE (TxODDS) REST API, guest JWT + X-Api-Token headers, single-flight request, 401
-// retry, in-memory TTL caches,
-//           mapping RAW feed shapes -> our Fixture / MatchEvent types, deriving status + minute
-// from the score EVENT STREAM,
-//           monotonic minute, running-max goal counting, de-margined odds (percent -> decimal),
-// Merkle-root validation, fallbacks.
 // BIG PICTURE: the browser never talks to TxLINE. Next.js route handlers (/api/fixtures,
 // /api/fixtures/[id]) call getTxLineClient()
 // (src/lib/txline/index.ts). With TXLINE_API_TOKEN set that is THIS class; otherwise it is the
@@ -296,7 +290,7 @@ function mapLiveStats(scores: RawScore[] | null): { p1: PartTotals; p2: PartTota
     let m = 0;
     for (const s of scores ?? []) {
       const t = part === 1 ? s.Score?.Participant1?.Total : s.Score?.Participant2?.Total;
-      // Keep the MAXIMUM seen for this counter. WHY max and not 'last value'?  A: counters (goals,
+      // Keep the MAXIMUM seen for this counter. WHY max and not 'last value'? Counters (goals,
       // corners, cards) never go down; events can arrive duplicated or out of order, so the max is
       // the robust answer.
       const v = t ? pick(t) : undefined;
@@ -800,8 +794,8 @@ async function fetchVerification(
       // publishedAt from the feed's max timestamp (ms) converted to seconds.
       publishedAt: Math.floor((val.summary?.updateStats?.maxTimestamp ?? Date.now()) / 1000),
       cluster: CLUSTER,
-      // HONEST NOTE: we DISPLAY the root and link to the on-chain program; this function does not
-      // itself recompute or verify the Merkle proof.
+      // NOTE: we DISPLAY the root and link to the on-chain program; this function does not itself
+      // recompute or verify the Merkle proof.
       explorerUrl: `https://explorer.solana.com/address/${PROGRAM_ID}?cluster=${CLUSTER}`,
       proofDepth: depth,
     };
@@ -884,9 +878,9 @@ function mergeScoreHistory(fixtureId: number, incoming: RawScore[] | null): RawS
 
 // ---- HYBRID ENRICHMENT: fill gaps for FINISHED matches so the stat cards look complete ----
 /* ------------------------------ hybrid enrichment ------------------------------ */
-// HONEST NOTE: the TxLINE snapshot of a finished synthetic fixture only has Goals/Corners. Shots,
-// free kicks, possession and goal minutes are SYNTHESISED here, deterministically (seeded by
-// fixture id) and kept consistent with the real scoreline. Live matches never use this.
+// NOTE: the TxLINE snapshot of a finished synthetic fixture only has Goals/Corners. Shots, free
+// kicks, possession and goal minutes are SYNTHESISED here, deterministically (seeded by fixture id)
+// and kept consistent with the real scoreline. Live matches never use this.
 /**
  * The TxLINE snapshot for a **finished** synthetic fixture only records Goals
  * and Corners cumulatively (with a real half-by-half split); shots, free kicks,
@@ -1357,9 +1351,8 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // out-of-window friendly). TxLINE records just Goals+Corners with a real
   // half-split, so synthesize the rest deterministically, anchored to the real
   // score, so the card isn't blank. Never runs when real detail is available.
-  // Last resort: a FINISHED match with no richer source gets a SYNTHETIC detail (HONEST NOTE: goal
-  // minutes and stats are invented, but anchored to the real score and the real half-by-half goal
-  // split).
+  // Last resort: a FINISHED match with no richer source gets a SYNTHETIC detail (NOTE: goal minutes
+  // and stats are invented, but anchored to the real score and the real half-by-half goal split).
   if (!enriched && status === "finished") {
     // Seed from the fixture id so the same match always produces the same numbers.
     const seed = fnv1a(`synth-${raw.FixtureId}`);
@@ -1414,8 +1407,8 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // THE FINAL Fixture object returned for one match: ids, stage, kickoff, status/minute, teams,
   // score, decimal odds, goal timeline, odds history, live stats, rich live detail and the on-chain
   // verification.
-  // THE FIXTURE OBJECT. HONEST NOTE: `venue` is an empty string for live fixtures (TxLINE's
-  // snapshot has no venue), so the UI shows only the stage there.
+  // THE FIXTURE OBJECT. NOTE: `venue` is an empty string for live fixtures (TxLINE's snapshot has
+  // no venue), so the UI shows only the stage there.
   const built: Fixture = {
     id: String(raw.FixtureId),
     stage: raw.Competition,
@@ -1554,7 +1547,7 @@ export class LiveTxLineClient implements TxLineClient {
     const f = await this.getFixture(id);
     if (!f || f.status !== "finished") return null;
     const outcome = f.homeScore > f.awayScore ? "home" : f.homeScore < f.awayScore ? "away" : "draw";
-    // HONEST NOTE: `finishedAt` is the kickoff time (the feed gives no real end time).
+    // NOTE: `finishedAt` is the kickoff time (the feed gives no real end time).
     return {
       fixtureId: f.id,
       homeScore: f.homeScore,

@@ -2,15 +2,11 @@
 // FILE: src/app/page.tsx  -  THE LANDING PAGE ("/")  : hero video + flag marquee + 3 feature rows +
 // video strip + 3-step flow + final CTA
 // =====================================================================================
-// KEYWORDS: static marketing page (no data fetching), <Reveal> scroll-in animation wrapper (framer-
-// motion 'motion/react'), CSS marquee (duplicated array), full-viewport hero (100svh), <video
-// autoPlay muted loop playsInline> background, array.map() to render repeated blocks, alternating
-// layout (i % 2).
-// CROSS-Q: WHY 'use client' on a page with no hooks?  A: it is not strictly required - Reveal is
+// DESIGN NOTE: WHY 'use client' on a page with no hooks? It is not strictly required - Reveal is
 // already its own client component, so this could be a Server Component; the directive just makes
-// the whole page client-rendered. WHY a video background instead of an image?  A: visual impact;
-// muted + playsInline makes browsers allow autoplay.
-// 'use client' (see the CROSS-Q above).
+// the whole page client-rendered. WHY a video background instead of an image? Visual impact; muted
+// + playsInline makes browsers allow autoplay.
+// 'use client' (see the design note above).
 "use client";
 
 // next/link: client-side navigation (no full page reload) for the call-to-action buttons.
@@ -129,8 +125,8 @@ export default function Landing() {
       {/* ================= EDITORIAL FEATURES — open rows ================= */}
       {/* FEATURES: three editorial rows. space-y-24 = big vertical rhythm. */}
       <section className="mx-auto max-w-6xl space-y-24 px-6 py-24">
-        {/* An inline array of three feature objects, mapped to JSX. WHY inline data + .map */}
-        {/* (cross-Q)?  A: same layout three times - data in one place, markup written once. */}
+        {/* An inline array of three feature objects, mapped to JSX. WHY inline data + .map? */}
+        {/* Same layout three times - data in one place, markup written once. */}
         {[
           // Each object: k = big number, tag = small label, title/body = copy, accent = Tailwind
           // text colour class.

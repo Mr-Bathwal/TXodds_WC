@@ -2,15 +2,11 @@
 // FILE: src/components/match/LiveEventFeed.tsx  -  "LIVE TIMELINE": every match event as an icon
 // chip hanging off a 0-90' axis (home above, away below), with hover tooltips
 // =====================================================================================
-// KEYWORDS: META lookup (FeedKind -> icon/label/accent), greedy lane packing (per side) so chips
-// never overlap, percentage positioning (minute / maxMinute), edge-aware anchoring, group-hover
-// tooltip, two render paths (empty frame vs populated), JSX stored in consts (connector/chip) and
-// composed in a ternary.
 // DATA: fixture.live.events (FeedEvent[]) from the live / enrichment layer; its `source` (ESPN /
 // API-Football / estimated / TxLINE) is printed top-right.
-// CROSS-Q: WHY lanes?  A: events a few minutes apart would sit on top of each other; each chip
-// takes the first free 'stem length' on its side. WHY max(90, ...)?  A: extra time must not push
-// chips outside the axis.
+// DESIGN NOTE: WHY lanes? Events a few minutes apart would sit on top of each other; each chip
+// takes the first free 'stem length' on its side. WHY max(90, ...)? Extra time must not push chips
+// outside the axis.
 // 'use client' (no hooks here, so it is not strictly needed).
 "use client";
 

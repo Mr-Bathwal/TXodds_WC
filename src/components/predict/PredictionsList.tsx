@@ -2,9 +2,6 @@
 // FILE: src/components/predict/PredictionsList.tsx  -  THE LEDGER OF YOUR PAST PREDICTIONS (inside
 // the collapsible 'Prediction history' on /predict)
 // =====================================================================================
-// KEYWORDS: props-driven list (predictions: Prediction[]), status colour map (Record<status,
-// class>), pickLabel (human text for a pick), explorer link to the Solana anchor, spotlight hover
-// via CSS variables, empty state.
 // EACH ROW: match label + pick + odds + date (left), shortened on-chain signature linking to the
 // explorer (middle, hidden on mobile), status (right: pending / won +points / lost / void).
 // 'use client': uses a mouse handler.

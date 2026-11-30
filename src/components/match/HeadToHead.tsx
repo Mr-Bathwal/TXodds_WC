@@ -2,14 +2,11 @@
 // FILE: src/components/match/HeadToHead.tsx  -  "HEAD TO HEAD" PANEL on the match page: win
 // tallies, record bar and the last few meetings
 // =====================================================================================
-// KEYWORDS: useMemo (cache computeH2H), hover state (which side / which row), onMouseMove with
-// getBoundingClientRect (left 40% = home, right 40% = away), conditional classes with cn(),
-// proportional bar (wins / total), winner calculation from the current fixture's perspective.
-// HONEST NOTE: the 'meetings' are SIMULATED. computeH2H (lib/lineups.ts) generates 4-5 past results
-// from a hash of the two team codes plus fake competition names. There is no real historical
-// database behind this panel.
-// CROSS-Q: WHY useMemo?  A: computeH2H hashes and loops; memo avoids recomputing on every hover re-
-// render. WHY seeded and not random?  A: the same pairing must always show the same history.
+// NOTE: the 'meetings' are SIMULATED. computeH2H (lib/lineups.ts) generates 4-5 past results from a
+// hash of the two team codes plus fake competition names. There is no real historical database
+// behind this panel.
+// DESIGN NOTE: WHY useMemo? ComputeH2H hashes and loops; memo avoids recomputing on every hover re-
+// render. WHY seeded and not random? The same pairing must always show the same history.
 // 'use client': state and mouse events.
 "use client";
 

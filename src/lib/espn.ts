@@ -2,21 +2,17 @@
 // FILE: src/lib/espn.ts  -  SERVER-ONLY ENRICHMENT FROM ESPN'S PUBLIC SOCCER API (scorers, assists,
 // lineups + formations, per-team stats)
 // =====================================================================================
-// KEYWORDS: 'server-only' (cannot be imported by client code), in-memory TTL cache (Map<url, {data,
-// at}>), fuzzy team-name matching (normalise + alias groups), resolve gameId by date +/-1 day,
-// parse keyEvents into a timeline/feed, lineup grid reconstruction from position names + formation
-// string, graceful degradation (returns null).
 // DATA FLOW: live.ts (TxLINE client) calls getEspnDetail(date, home, away, opts) -> resolveGameId
 // (scoreboard) -> summary (keyEvents, rosters, boxscore) -> EspnDetail { events, live: LiveDetail
 // (source: 'espn'), corners, yellowCards }.
-// HONEST NOTES: it is an UNOFFICIAL, key-less endpoint with no SLA, so everything is cached and
-// every failure returns null (the caller then falls back to TxLINE-only / synthesized detail). Team
+// NOTES: it is an UNOFFICIAL, key-less endpoint with no SLA, so everything is cached and every
+// failure returns null (the caller then falls back to TxLINE-only / synthesized detail). Team
 // matching is by NAME (fuzzy `includes` + a small alias table), so an unusual spelling would
 // silently fail to match.
-// CROSS-Q: WHY a TTL cache?  A: be polite to a free API and keep polling cheap; finished matches
+// DESIGN NOTE: WHY a TTL cache? Be polite to a free API and keep polling cheap; finished matches
 // never change (6 h), live ones refresh every minute, a past day's scoreboard is static (24 h). WHY
-// 'server-only'?  A: this fetch must run on the server (CORS, caching, no user data leaks) and the
-// build errors if a client component imports it. WHY in-memory?  A: one Node process for the demo;
+// 'server-only'? This fetch must run on the server (CORS, caching, no user data leaks) and the
+// build errors if a client component imports it. WHY in-memory? One Node process for the demo;
 // production would use Redis.
 // 'server-only' package: importing this module from a Client Component makes the build fail (guard
 // against bundling server code into the browser).

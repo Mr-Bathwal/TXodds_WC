@@ -2,9 +2,6 @@
 // FILE: src/components/layout/Header.tsx  -  THE FIXED TOP NAVBAR (rendered once in app/layout.tsx,
 // so it appears on every page)
 // =====================================================================================
-// KEYWORDS: usePathname (active link highlight), useFixtures(10_000) (SWR poll -> live-match
-// badge), useTheme().cycle (theme switcher), WalletMultiButton (Solana wallet adapter UI), cn()
-// conditional classes, position:fixed + backdrop-blur (glass effect).
 // 'use client': uses hooks (usePathname, context, SWR).
 "use client";
 
@@ -22,8 +19,7 @@ import { useFixtures } from "@/lib/hooks";
 // wallet-adapter UI package; works because WalletProvider wraps the app in layout.tsx.
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 
-// NAV: route table (href + label). WHY data + map (cross-Q)?  A: adding a page = one line, markup
-// written once.
+// NAV: route table (href + label). WHY data + map? Adding a page = one line, markup written once.
 const NAV = [
   { href: "/matches", label: "Live" },
   { href: "/predict", label: "Predict" },

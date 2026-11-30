@@ -2,10 +2,6 @@
 // FILE: src/components/match/LineupPitch.tsx  -  THE "LINEUPS" PITCH (SVG pitch inside a CSS 3D
 // perspective tilt)
 // =====================================================================================
-// KEYWORDS: SVG (viewBox, rect / line / circle / text), CSS 3D (perspective on the parent, rotateX
-// + rotateY on the child, transform-style: preserve-3d),
-//           mouse-driven tilt via a ref (no React re-render per mouse move), useMemo, hover state,
-// coordinate mapping from formation slots to pixels.
 // NOTE: this is NOT Three.js / WebGL - the 3D effect is plain CSS applied to a flat SVG. (The React
 // Three Fiber scenes live in src/components/three/.)
 // DATA: computeLineup(fixture, side) (src/lib/lineups.ts) gives formation slots for each team; when
@@ -13,13 +9,13 @@
 // API-Football / TxLINE) those numbers / names / photos / grid positions are overlaid on top. A
 // scheduled match shows 'Predicted lineups'.
 // 'use client': state, refs and mouse events.
-// CROSS-Q (brief): WHY SVG for the pitch and not three.js?  A: it is flat vector art; a CSS
-// `perspective` + `rotateX(22deg)` tilt on the wrapper gives the 3D feel with no WebGL cost. WHY
-// write the tilt straight to el.style?  A: mouse moves would otherwise re-render React dozens of
-// times per second. WHY overlay real data on simulated slots?  A: before kickoff there are only
-// formation guesses; once the feed has a lineup its names/numbers/grid replace the guesses.
-// HONEST NOTE: the overlay matches real players to simulated slots by ARRAY INDEX (real[i] onto
-// slot i); positions come from the real gridX/gridY when the feed provides them, otherwise from the
+// DESIGN NOTE: WHY SVG for the pitch and not three.js? It is flat vector art; a CSS `perspective` +
+// `rotateX(22deg)` tilt on the wrapper gives the 3D feel with no WebGL cost. WHY write the tilt
+// straight to el.style? Mouse moves would otherwise re-render React dozens of times per second. WHY
+// overlay real data on simulated slots? Before kickoff there are only formation guesses; once the
+// feed has a lineup its names/numbers/grid replace the guesses.
+// NOTE: the overlay matches real players to simulated slots by ARRAY INDEX (real[i] onto slot i);
+// positions come from the real gridX/gridY when the feed provides them, otherwise from the
 // simulated formation.
 "use client";
 
@@ -163,8 +159,6 @@ export function LineupPitch({ fixture }: { fixture: Fixture }) {
   // player
   //   (a circle with the shirt number, the name below, a dashed gold ring for the star player, a
   // rating pill, and the player's photo on hover). Finally a hover readout line under the pitch.
-  //   KEYWORDS: SVG <defs> gradients, .map with a stable key (side + name), conditional SVG
-  // elements with &&.
   return (
     // Return the lineup section.
     <section>

@@ -2,12 +2,9 @@
 // FILE: src/components/three/CrystalHero.tsx  -  REFRACTIVE CRYSTAL (icosahedron) HERO SCENE   [NOT
 // CURRENTLY IMPORTED BY ANY PAGE - unused/experimental]
 // =====================================================================================
-// KEYWORDS: MeshTransmissionMaterial (glass refraction, chromatic aberration), icosahedron
-// geometry, Float (gentle bobbing), Environment + Lightformer (inline HDRI, no network fetch),
-// Sparkles, Bloom post-processing (EffectComposer), pointer tilt via lerp.
-// CROSS-Q: WHY unused?  A: the landing page uses a video hero instead; this was an experiment kept
-// in the repo. WHY Lightformers?  A: they build a lighting environment procedurally so reflections
-// look crisp without downloading an HDR image.
+// DESIGN NOTE: WHY unused? The landing page uses a video hero instead; this was an experiment kept
+// in the repo. WHY Lightformers? They build a lighting environment procedurally so reflections look
+// crisp without downloading an HDR image.
 // 'use client': WebGL.
 "use client";
 

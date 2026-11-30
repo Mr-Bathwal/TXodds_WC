@@ -2,10 +2,6 @@
 // FILE: scripts/txline-probe.mjs  -  DEV SCRIPT (run with `node scripts/txline-probe.mjs`): what
 // data does the free World Cup tier of TxLINE actually serve?
 // =====================================================================================
-// KEYWORDS: ES module with top-level await, axios instance with two auth headers (guest JWT
-// 'Authorization: Bearer' + 'X-Api-Token' API token), reads credentials from a local git-ignored
-// JSON file (scripts/.txline-creds.json, created by txline-signup.mjs), prints a summary - NOT part
-// of the web app.
 // Probe what real data the free World Cup tier serves: competitions, and
 // odds + scores for an actual fixture.
 // Node built-ins + axios (HTTP client).

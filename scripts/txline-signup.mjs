@@ -2,9 +2,6 @@
 // FILE: scripts/txline-signup.mjs  -  ONE-SHOT DEV SCRIPT: create a devnet identity, subscribe to
 // the free World Cup tier ON-CHAIN, activate the API token and save it locally
 // =====================================================================================
-// KEYWORDS: Anchor client (anchor.Program with an IDL), Token-2022 associated token account, PDAs
-// (findProgramAddressSync), devnet airdrop, guest JWT, wallet-signature activation (nacl detached
-// signature, base64), writing a git-ignored credentials file.
 // SECURITY NOTES: the script writes a SECRET KEY (scripts/.txline-devnet-key.json) and the API
 // token (scripts/.txline-creds.json) to disk - both paths are in .gitignore; never commit or paste
 // them. It targets DEVNET only.

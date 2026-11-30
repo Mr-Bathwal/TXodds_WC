@@ -2,10 +2,8 @@
 // FILE: src/components/providers/SmoothScroll.tsx  -  LENIS SMOOTH-SCROLL PROVIDER (inertial wheel
 // scrolling)
 // =====================================================================================
-// KEYWORDS: Lenis library, requestAnimationFrame loop, useEffect with cleanup (cancelAnimationFrame
-// + lenis.destroy), returns a Fragment so it adds no DOM node.
-// CROSS-Q: WHY our own rAF loop?  A: Lenis needs lenis.raf(time) called every frame. WHY cleanup?
-// A: otherwise a hidden loop keeps running after unmount (memory/CPU leak, double scrolling in dev
+// DESIGN NOTE: WHY our own rAF loop? Lenis needs lenis.raf(time) called every frame. WHY cleanup?
+// Otherwise a hidden loop keeps running after unmount (memory/CPU leak, double scrolling in dev
 // StrictMode).
 // 'use client': uses effects and browser APIs.
 "use client";

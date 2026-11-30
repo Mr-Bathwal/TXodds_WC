@@ -30,8 +30,8 @@ export function StatusBadge({ fixture, className }: { fixture: Fixture; classNam
   if (status === "finished") {
     return <span className={cn("text-muted font-medium", className)}>FT</span>;
   }
-  // Default (scheduled/postponed) -> kickoff text. HONEST NOTE: a postponed match shows its kickoff
-  // time too, there is no 'PP' label.
+  // Default (scheduled/postponed) -> kickoff text. NOTE: a postponed match shows its kickoff time
+  // too, there is no 'PP' label.
   return (
     <span className={cn("text-muted text-sm", className)}>{formatKickoff(fixture.kickoff)}</span>
   );

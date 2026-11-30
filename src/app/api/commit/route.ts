@@ -1,25 +1,22 @@
 // =====================================================================================
 // FILE: src/app/api/commit/route.ts  -  POST /api/commit : VERIFY, HASH AND ANCHOR A PREDICTION
 // =====================================================================================
-// KEYWORDS: Route Handler (App Router), request.json(), ed25519 signature verification (tweetnacl),
-// 400 / 401 status codes, SHA-256 commitment hash,
-//           relayer anchor, runtime='nodejs', force-dynamic.
 // FLOW: browser POSTs { commitment, signature } -> 1) validate JSON -> 2) verify the author's
 // signature over serializeCommitment(commitment)
 //       -> 3) hash it -> 4) build the memo payload -> 5) anchorCommitment() (real devnet memo or
 // simulated) -> 6) return { hash, signature, explorer, ... }.
-// HONEST NOTES: (a) the server does NOT check createdAt against the fixture kickoff or that the
-// fixture exists, (b) bs58.decode runs outside a try/catch, so a malformed
+// NOTES: (a) the server does NOT check createdAt against the fixture kickoff or that the fixture
+// exists, (b) bs58.decode runs outside a try/catch, so a malformed
 // signature / key string would throw and surface as a 500 instead of a clean 400, (c) there is no
 // rate limit or replay store.
 // NextResponse builds JSON responses with a status code.
-// CROSS-Q (brief): WHY verify the signature before anchoring?  A: so nobody can commit picks in
-// someone else's name. WHY hash + memo payload?  A: only the SHA-256 digest (plus author and time)
-// goes on-chain: small, cheap and the pick stays private. WHY does the server rebuild the message
-// itself (serializeCommitment)?  A: it must not trust a client-sent string; it recomputes the
-// canonical text and checks the signature against THAT. WHY return publishedAt from the server
-// clock?  A: the client clock isn't trustworthy. HONEST NOTES: no kickoff check, no rate limit and
-// no replay store (see the notes at the top).
+// DESIGN NOTE: WHY verify the signature before anchoring? So nobody can commit picks in someone
+// else's name. WHY hash + memo payload? Only the SHA-256 digest (plus author and time) goes on-
+// chain: small, cheap and the pick stays private. WHY does the server rebuild the message itself
+// (serializeCommitment)? It must not trust a client-sent string; it recomputes the canonical text
+// and checks the signature against THAT. WHY return publishedAt from the server clock? The client
+// clock isn't trustworthy. NOTES: no kickoff check, no rate limit and no replay store (see the
+// notes at the top).
 import { NextResponse } from "next/server";
 // tweetnacl for ed25519 verification.
 import nacl from "tweetnacl";

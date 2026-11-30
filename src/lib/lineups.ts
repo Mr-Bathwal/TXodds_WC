@@ -2,13 +2,10 @@
 // FILE: src/lib/lineups.ts  -  SIMULATED LINEUPS (formation, 11 players with fake surnames and
 // ratings) + SIMULATED HEAD-TO-HEAD HISTORY
 // =====================================================================================
-// KEYWORDS: deterministic mock data (fnv1a seed + seededRandom), formation string '4-3-3' -> rows
-// of players, x = share across the pitch width, row = depth (0 GK -> attack), rating derived from
-// team form, 'star' = best-rated player, H2H = seeded fake past meetings.
-// HONEST NOTE: player NAMES come from a fixed pool of 40 generic surnames; ratings and H2H meetings
-// are generated numbers. Nothing here comes from a real lineup/history source - LineupPitch can
-// overlay real players when the live feed provides them.
-// CROSS-Q: WHY deterministic?  A: the same match must show the same XI on every reload (no flicker)
+// NOTE: player NAMES come from a fixed pool of 40 generic surnames; ratings and H2H meetings are
+// generated numbers. Nothing here comes from a real lineup/history source - LineupPitch can overlay
+// real players when the live feed provides them.
+// DESIGN NOTE: WHY deterministic? The same match must show the same XI on every reload (no flicker)
 // and the ratings must agree with the scoreline (a team that is winning rates higher).
 // fnv1a (string -> number) and seededRandom (number -> repeatable [0,1)).
 import { fnv1a, seededRandom } from "@/lib/utils";

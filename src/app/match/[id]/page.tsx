@@ -1,20 +1,16 @@
 // =====================================================================================
 // FILE: src/app/match/[id]/page.tsx  -  THE MATCH DETAIL PAGE (/match/<fixtureId>)
 // =====================================================================================
-// KEYWORDS: dynamic route [id] + useParams, SWR polling (useFixture, 5 s), early returns for
-// loading / not-found, composition of many presentational components,
-//           each receiving the SAME `fixture` object (single source of truth, props drilling one
-// level).
 // DATA FLOW: useFixture(id) -> GET /api/fixtures/:id every 5 s -> the live TxLINE client (or the
 // mock) -> `fixture` -> passed to every panel below.
 // LAYOUT: Row 1 = scoreboard (+ goal thread) next to the Predict panel; Row 2 = live event feed;
 // Row 3 = momentum chart + head-to-head next to stats; Row 4 = lineup pitch.
 // 'use client': uses hooks (useParams, SWR) and live polling.
-// CROSS-Q (brief): WHY useParams and not a `params` prop?  A: this is a Client Component that polls
-// with SWR, so it reads the [id] segment through the client hook. WHY SWR polling (5 s) and not a
-// WebSocket?  A: simple, works with any backend and with the Next API routes; the cost is up to 5 s
-// of delay. WHY separate panels (GoalThread, MomentumChart, StatsPanel...)?  A: each owns one
-// concern and receives the same `fixture` object, so the page itself holds no business logic.
+// DESIGN NOTE: WHY useParams and not a `params` prop? This is a Client Component that polls with
+// SWR, so it reads the [id] segment through the client hook. WHY SWR polling (5 s) and not a
+// WebSocket? Simple, works with any backend and with the Next API routes; the cost is up to 5 s of
+// delay. WHY separate panels (GoalThread, MomentumChart, StatsPanel...)? Each owns one concern and
+// receives the same `fixture` object, so the page itself holds no business logic.
 "use client";
 
 // useParams reads the [id] segment from the URL in a Client Component.
@@ -70,8 +66,6 @@ export default function MatchDetail() {
   // or 'vs', a live progress bar = minute / 90, the goal thread) beside the PredictPanel -> Row 2:
   // LiveEventFeed -> Row 3: MomentumChart + HeadToHead beside StatsPanel -> Row 4: LineupPitch (3D
   // pitch).
-  // KEYWORDS: conditional rendering with && and ternaries, Tailwind grid (lg:grid-cols-2), every
-  // child receives `fixture` as a prop.
   return (
     // Page container (wide max-w-7xl, top padding clears the fixed header).
     <div className="mx-auto w-full max-w-7xl px-5 pb-28 pt-24">
@@ -155,8 +149,8 @@ export default function MatchDetail() {
             </div>
 
             {/* live progress under the score */}
-            {/* Live progress under the score: bar width = minute / 90 (HONEST NOTE: not */}
-            {/* clamped for stoppage/extra time). */}
+            {/* Live progress under the score: bar width = minute / 90 (NOTE: not clamped for */}
+            {/* stoppage/extra time). */}
             {isLive && fixture.minute !== null && (
               <div className="mx-auto w-full max-w-md mt-8">
                 <div className="h-1 overflow-hidden rounded-full bg-surface-2">

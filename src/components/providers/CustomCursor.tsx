@@ -1,12 +1,8 @@
 // =====================================================================================
 // FILE: src/components/providers/CustomCursor.tsx  -  GLOWING TRAILING CURSOR (desktop mouse only)
 // =====================================================================================
-// KEYWORDS: useRef + direct style mutation (no re-renders), requestAnimationFrame loop, linear
-// interpolation (lerp: x += (target - x) * 0.18) for the trailing 'lag', element.closest() to
-// detect hover over links/buttons, matchMedia('(pointer: coarse)') to skip touch devices, effect
-// cleanup.
-// CROSS-Q: WHY not state?  A: it updates every frame; DOM writes avoid re-rendering. WHY skip
-// coarse pointers?  A: phones/tablets have no mouse cursor to replace.
+// DESIGN NOTE: WHY not state? It updates every frame; DOM writes avoid re-rendering. WHY skip
+// coarse pointers? Phones/tablets have no mouse cursor to replace.
 // 'use client': needs window and effects.
 "use client";
 

@@ -1,10 +1,7 @@
 // =====================================================================================
 // FILE: src/app/api/claim/route.ts  -  POST /api/claim : PAY OUT DEVNET SOL FROM THE RELAYER WALLET
 // =====================================================================================
-// KEYWORDS: signature-authenticated request, input validation, payout cap (MAX_CLAIM_SOL = 0.5),
-// SystemProgram.transfer, sendAndConfirmTransaction,
-//           simulated fallback when no relayer secret.
-// HONEST SECURITY NOTES (be ready to say these yourself):
+// SECURITY NOTES:
 //   - The signature only proves the caller OWNS `publicKey` and signed `message`. The server never
 // checks that this user has earned any reward, never ties the
 //     message to the amount, and keeps no nonce / replay record - so the same signed request could
@@ -14,13 +11,13 @@
 //   - A real version needs server-side settlement (verified results), a per-user claimed-ledger, a
 // nonce / expiry in the signed message, and rate limiting.
 // NextResponse for JSON replies.
-// CROSS-Q (brief): WHY verify an ed25519 signature?  A: it proves the caller controls `publicKey`,
-// so nobody can claim to a wallet they don't own. WHY is that NOT enough?  A: it doesn't prove the
-// user EARNED anything: the amount is trusted from the request, there is no nonce/expiry, and no
-// ledger of past claims (replay possible). The 0.5 SOL cap and devnet play-money are the only
-// safeguards. WHY a Route Handler (not a client call)?  A: only the server may hold the relayer's
-// secret key. WHY runtime='nodejs'?  A: @solana/web3.js and tweetnacl use Node APIs. WHY force-
-// dynamic?  A: a POST that moves funds must never be cached.
+// DESIGN NOTE: WHY verify an ed25519 signature? It proves the caller controls `publicKey`, so
+// nobody can claim to a wallet they don't own. WHY is that NOT enough? It doesn't prove the user
+// EARNED anything: the amount is trusted from the request, there is no nonce/expiry, and no ledger
+// of past claims (replay possible). The 0.5 SOL cap and devnet play-money are the only safeguards.
+// WHY a Route Handler (not a client call)? Only the server may hold the relayer's secret key. WHY
+// runtime='nodejs'? @solana/web3.js and tweetnacl use Node APIs. WHY force- dynamic? A POST that
+// moves funds must never be cached.
 import { NextResponse } from "next/server";
 // Solana web3.js: connection, keypair, system-program transfer and the confirm-and-send helper.
 import {

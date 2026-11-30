@@ -2,32 +2,26 @@
 // FILE: src/components/predict/PredictPanel.tsx  -  THE "PREDICT & PROVE" BETTING PANEL ON THE
 // MATCH PAGE
 // =====================================================================================
-// KEYWORDS: Client Component with LOTS of local state (useState), derived values (selectedOdds,
-// potential, insufficient), useEffect + window CustomEvent for
-//           cross-component sync, async handler with try/catch + status machine
-// ('idle'|'signing'|'done'|'error'), Solana wallet-adapter (useWallet,
-//           WalletMultiButton), conditional rendering, odds 'flash' animation with useRef (previous
-// value) + setTimeout cleanup.
 // FLOW: user picks a market + outcome -> sets a stake -> click -> handleCommit ->
 // commitPrediction() (sign + POST /api/commit + save locally) -> receipt.
 // THREE COMPONENTS IN THIS FILE: PredictPanel (main), OptionButton (one odds tile), BetRow (one
 // saved bet), CommittedReceipt (success screen).
-// HONEST NOTES: (1) in this panel the Commit button only appears AFTER a wallet is connected (the
+// NOTES: (1) in this panel the Commit button only appears AFTER a wallet is connected (the
 // `!publicKey` branch shows 'Connect Wallet to Predict'); the
 // no-wallet in-browser-identity path exists in commitPrediction() but is not reachable from here.
 // (2) Betting is allowed while the match is LIVE (odds locked at
 // click time) - only a FINISHED match closes it. (3) The over/under line is fixed at 2.5 with fixed
 // odds 1.9; balances are local points, not money.
 // 'use client': state, effects and browser wallet APIs.
-// CROSS-Q (brief): WHY a local bankroll and not real money?  A: it is a free-to-play demo; only the
+// DESIGN NOTE: WHY a local bankroll and not real money? It is a free-to-play demo; only the
 // TIMESTAMPED COMMITMENT is on-chain (devnet), so no real funds are at risk. WHY useRef for the
-// previous odds?  A: we need the old value to decide up/down, but changing it must not re-render.
-// WHY two small effects (compare, then clear after 1 s)?  A: one effect sets the flash direction;
-// the other owns the timer and its cleanup. WHY derive `potential`, `done`, `insufficient` during
-// render instead of state?  A: they are pure functions of existing state, so storing them could go
-// stale. HONEST NOTES: over/under uses a fixed 1.9 and next-goal 2.5 (placeholders, not market
-// odds); betting stays open during live play at the current odds; a settled tile shows 0.00 for the
-// winner and 1000.00 for losers (a display convention, not a price).
+// previous odds? We need the old value to decide up/down, but changing it must not re-render. WHY
+// two small effects (compare, then clear after 1 s)? One effect sets the flash direction; the other
+// owns the timer and its cleanup. WHY derive `potential`, `done`, `insufficient` during render
+// instead of state? They are pure functions of existing state, so storing them could go stale.
+// NOTES: over/under uses a fixed 1.9 and next-goal 2.5 (placeholders, not market odds); betting
+// stays open during live play at the current odds; a settled tile shows 0.00 for the winner and
+// 1000.00 for losers (a display convention, not a price).
 "use client";
 
 // useRef keeps the previous odds across renders without causing a re-render.
@@ -208,8 +202,6 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
   // -> win button (calls handleCommit);
   //       * helper text and any error.
   //   - 'Your bets on this match': the last 3 (or all) <BetRow/>s with an explorer link per bet.
-  //   KEYWORDS: conditional rendering with && and ternaries, .map with key, className composition
-  // via cn().
   return (
     // Return the panel.
     <section>

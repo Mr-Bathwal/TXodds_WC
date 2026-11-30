@@ -2,20 +2,16 @@
 /* FILE: src/app/globals.css  -  MATCHPULSE GLOBAL STYLESHEET: design tokens, three colour themes, */
 /* utility classes and decorative keyframe animations */
 /* ===================================================================================== */
-/* KEYWORDS: Tailwind CSS v4 (CSS-first: @import "tailwindcss", @theme inline), CSS custom */
-/* properties (variables) on :root, theme switching with html[data-theme="..."], glassmorphism */
-/* (backdrop-filter: blur), @keyframes, pseudo-elements (::before / ::after), color-mix(), */
-/* background-clip: text (gradient text), @media (pointer: fine). */
 /* HOW THEMES WORK: the default palette lives on :root; the 'turf' and 'royal' blocks below OVERRIDE */
 /* a few variables when <html data-theme="turf|royal"> is set. The attribute is written by */
 /* JavaScript (src/lib/theme.tsx), so changing theme = changing one attribute, no re-render of every */
 /* component. */
-/* CROSS-Q: WHY CSS variables and not a Tailwind config object?  A: Tailwind v4 is CSS-first, and */
+/* DESIGN NOTE: WHY CSS variables and not a Tailwind config object? Tailwind v4 is CSS-first, and */
 /* variables can be swapped at runtime by an attribute; a build-time config could not. */
-/* CROSS-Q: WHY plain CSS keyframes for pulses / marquee / shimmer?  A: they are decorative loops */
+/* DESIGN NOTE: WHY plain CSS keyframes for pulses / marquee / shimmer? They are decorative loops */
 /* that need no JavaScript state and no React re-render. */
-/* HONEST NOTE: four classes/animations in this file have no reference anywhere under src/ (searched */
-/* for the class names): .score-flash, .trophy-art, .medal-pop and .ticker-glow. They are */
+/* NOTE: four classes/animations in this file have no reference anywhere under src/ (searched for */
+/* the class names): .score-flash, .trophy-art, .medal-pop and .ticker-glow. They are */
 /* leftovers/spare styles. (The medalPop KEYFRAME itself IS used, through a Tailwind arbitrary value */
 /* group-hover:animate-[medalPop_0.6s_ease-out] in leaderboard/page.tsx.) */
 /* Tailwind v4 entry point: injects the base reset (preflight), the theme tokens and all utility */
@@ -57,7 +53,7 @@
   --danger: #ff5470;
   --gold: #ffcf5c;
 
-  /* Display font token. HONEST NOTE: this declaration refers to --font-display from inside its own */
+  /* Display font token. NOTE: this declaration refers to --font-display from inside its own */
   /* definition (a self-reference), so it may have no effect; the real Sora font family comes from */
   /* the next/font variable class that layout.tsx puts on <html>. */
   --font-display: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
@@ -202,8 +198,8 @@ body::after {
 /* .live-dot: runs livePulse every 1.3 s, forever (infinite). */
 .live-dot { animation: livePulse 1.3s ease-in-out infinite; }
 
-/* scoreFlash: text starts lime and 3 px higher, then settles to the normal colour. HONEST NOTE: */
-/* .score-flash has no reference in src/. */
+/* scoreFlash: text starts lime and 3 px higher, then settles to the normal colour. NOTE: .score- */
+/* flash has no reference in src/. */
 @keyframes scoreFlash {
   0% { color: var(--accent); transform: translateY(-3px); }
   100% { color: var(--foreground); transform: translateY(0); }
@@ -305,7 +301,7 @@ body::after {
   background: linear-gradient(90deg, transparent, var(--border) 20%, var(--border) 80%, transparent);
 }
 
-/* Trophy art hover effect. HONEST NOTE: .trophy-art has no reference in src/ (unused). */
+/* Trophy art hover effect. NOTE: .trophy-art has no reference in src/ (unused). */
 /* Hero trophy art: hover → gently grows, settles back on leave. */
 .trophy-art {
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
@@ -410,7 +406,7 @@ body::after {
   animation: sheenSweep 0.9s ease-out;
 }
 
-/* tickerGlow: pulses a green text-shadow. HONEST NOTE: .ticker-glow has no reference in src/. */
+/* tickerGlow: pulses a green text-shadow. NOTE: .ticker-glow has no reference in src/. */
 @keyframes tickerGlow {
   0%, 100% { text-shadow: 0 0 12px rgba(26, 209, 122, 0.0); }
   50% { text-shadow: 0 0 18px rgba(26, 209, 122, 0.55); }

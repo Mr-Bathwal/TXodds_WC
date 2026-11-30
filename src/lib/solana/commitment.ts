@@ -2,23 +2,16 @@
 // FILE: src/lib/solana/commitment.ts  -  THE "COMMIT-REVEAL" DATA FORMAT (shared by browser and
 // server)
 // =====================================================================================
-// KEYWORDS: commitment scheme, canonical serialisation, SHA-256 (Web Crypto crypto.subtle.digest),
-// nonce, tamper-evident, discriminated union (Pick),
-//           memo payload. The IDEA: instead of storing the user's pick on-chain, we store only its
-// HASH. Anyone can later check that a revealed pick
-//           hashes to the same value, so the pick is provably FIXED at that time - and the on-chain
-// footprint is tiny and private.
 // FLOW: build Commitment -> serializeCommitment (canonical string) -> client signs it (ed25519) ->
 // server verifies the signature -> hashCommitment (SHA-256)
 //       -> memoPayload("mp1:hash:author:time") -> relayer writes it to Solana's Memo program.
-// CROSS-Q (brief): WHY hash and not write the pick itself on-chain?  A: a 64-hex digest is tiny and
-// keeps the pick private until you reveal it, yet it proves the pick existed at that block time.
-// WHY a canonical string?  A: client and server must produce byte-identical text or the
-// hash/signature wouldn't match; so keys are sorted and fields are joined in a fixed order. WHY
-// SHA-256 via crypto.subtle?  A: native in browsers and Node, no extra dependency. WHY a nonce?  A:
-// two identical picks must not collide. HONEST NOTE: the `createdAt` comment below says it is
-// 'verified against kickoff', but the server route currently does not enforce that (see
-// api/commit/route.ts).
+// DESIGN NOTE: WHY hash and not write the pick itself on-chain? A 64-hex digest is tiny and keeps
+// the pick private until you reveal it, yet it proves the pick existed at that block time. WHY a
+// canonical string? Client and server must produce byte-identical text or the hash/signature
+// wouldn't match; so keys are sorted and fields are joined in a fixed order. WHY SHA-256 via
+// crypto.subtle? Native in browsers and Node, no extra dependency. WHY a nonce? Two identical picks
+// must not collide. NOTE: the `createdAt` comment below says it is 'verified against kickoff', but
+// the server route currently does not enforce that (see api/commit/route.ts).
 /**
  * Prediction commitment format shared by client (build + sign) and server
  * (anchor on-chain). A commitment is a canonical string that is hashed with
@@ -48,9 +41,9 @@ export interface Commitment {
   // be replayed as a different prediction.
   /** Random nonce so identical picks produce distinct commitments. */
   nonce: string;
-  // createdAt is the CLIENT's clock. HONEST NOTE: nothing on the server checks it against kickoff -
-  // the real 'before kickoff' proof is the on-chain timestamp of the anchored memo (and only when
-  // it is not simulated).
+  // createdAt is the CLIENT's clock. NOTE: nothing on the server checks it against kickoff - the
+  // real 'before kickoff' proof is the on-chain timestamp of the anchored memo (and only when it is
+  // not simulated).
   /** Client timestamp (ms) — the "before kickoff" claim, verified against kickoff. */
   createdAt: number;
   // The author's public key (base58) - also the key the signature must verify against.

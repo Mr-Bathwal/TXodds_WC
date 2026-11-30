@@ -1,10 +1,7 @@
 // =====================================================================================
 // FILE: src/lib/txline/types.ts  -  THE DOMAIN MODEL + THE PROVIDER CONTRACT (TxLineClient)
 // =====================================================================================
-// KEYWORDS: TypeScript interfaces / string-literal unions as the single shared contract, Strategy
-// pattern (mock.ts and live.ts both implement TxLineClient), optional fields for 'live only' data,
-// Fixture = the one object every page consumes.
-// CROSS-Q: WHY an interface and two providers?  A: the UI depends only on `Fixture` and
+// DESIGN NOTE: WHY an interface and two providers? The UI depends only on `Fixture` and
 // `TxLineClient`; swapping mock for live (or adding ESPN enrichment) changes ONE file, not the
 // pages. It also lets the app run with zero configuration.
 /**

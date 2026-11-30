@@ -2,13 +2,9 @@
 // FILE: src/components/match/GoalThread.tsx  -  GOAL TIMELINE: a 0-90' horizontal line with a
 // 'cloud' chip for each goal (home above, away below)
 // =====================================================================================
-// KEYWORDS: derived data (reduce to group same-minute goals), lane assignment (greedy interval
-// packing so chips don't overlap), percentage positioning (minute/90 * 100%), absolute positioning,
-// edge-aware anchoring, CSS inline styles, no data fetching (pure from the fixture prop).
-// CROSS-Q: WHY group goals?  A: the feed confirms scores at checkpoints so several goals can share
+// DESIGN NOTE: WHY group goals? The feed confirms scores at checkpoints so several goals can share
 // a minute; stacking them invisibly would hide them, so they merge into one chip with a xN badge.
-// WHY lanes?  A: two goals a few minutes apart would overlap; greedy lanes push the second one
-// down.
+// WHY lanes? Two goals a few minutes apart would overlap; greedy lanes push the second one down.
 // 'use client' (no hooks are used here, so this is not strictly required).
 "use client";
 

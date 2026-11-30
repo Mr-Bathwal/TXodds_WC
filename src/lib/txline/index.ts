@@ -1,12 +1,10 @@
 // FILE: src/lib/txline/index.ts - THE PROVIDER SWITCH (strategy / factory pattern)
-// KEYWORDS: dependency inversion via the TxLineClient interface, singleton cache, env-var feature
-// flag (TXLINE_API_TOKEN), mock-by-default for zero-config demos.
 // The offline mock provider (deterministic sample fixtures).
-// CROSS-Q (brief): WHY a factory + env switch?  A: API routes stay provider-agnostic; setting
+// DESIGN NOTE: WHY a factory + env switch? API routes stay provider-agnostic; setting
 // TXLINE_API_TOKEN flips the whole app from mock to live without code changes, and with no token it
-// still runs (demo mode). WHY a module-level singleton?  A: the live client keeps a cached guest
-// token and caches, which must be reused across requests. HONEST NOTE: isLive() only checks that
-// the env var exists, not that the TxLINE API is reachable or the token is valid.
+// still runs (demo mode). WHY a module-level singleton? The live client keeps a cached guest token
+// and caches, which must be reused across requests. NOTE: isLive() only checks that the env var
+// exists, not that the TxLINE API is reachable or the token is valid.
 import { MockTxLineClient } from "./mock";
 // The real provider (HTTP calls to TxLINE).
 import { LiveTxLineClient } from "./live";

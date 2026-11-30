@@ -2,12 +2,10 @@
 // FILE: src/components/ui/Tilt.tsx  -  3D CURSOR-TILT CARD WRAPPER (leans toward the mouse + moving
 // light sheen)
 // =====================================================================================
-// KEYWORDS: useRef (direct DOM access), onMouseMove / onMouseLeave, getBoundingClientRect, CSS
-// perspective + rotateX/rotateY transforms, radial-gradient sheen, will-change: transform.
-// CROSS-Q: WHY refs and direct style writes instead of useState?  A: mouse move fires dozens of
+// DESIGN NOTE: WHY refs and direct style writes instead of useState? Mouse move fires dozens of
 // times per second; state would re-render React each time. Writing el.style.transform directly
-// costs no re-renders. WHY CSS transforms (not JS animation)?  A: they run on the GPU compositor.
-// 'use client': needs mouse events and refs.
+// costs no re-renders. WHY CSS transforms (not JS animation)? They run on the GPU compositor. 'use
+// client': needs mouse events and refs.
 "use client";
 
 // useRef: holds DOM elements without causing re-renders.

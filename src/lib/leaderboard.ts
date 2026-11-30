@@ -1,16 +1,14 @@
 // FILE: src/lib/leaderboard.ts - THE LEADERBOARD DATA
-// HONEST NOTE (say this first if asked): the 20 'competitors' are a DETERMINISTIC FAKE FIELD
-// generated from handles with a seeded random; only YOUR row is real
+// NOTE: the 20 'competitors' are a DETERMINISTIC FAKE FIELD generated from handles with a seeded
+// random; only YOUR row is real
 // (your local bankroll). A real leaderboard needs a backend that aggregates everyone's anchored
 // predictions.
-// KEYWORDS: seeded pseudo-random (FNV-1a + sin), deterministic mock data, sorting with tie-break,
-// merging the user into the field.
 // 'use client'.
-// CROSS-Q (brief): WHY a seeded fake field?  A: there is no backend to aggregate real players, and
-// a board of one looks empty; seeding from the handle gives the SAME 20 rivals on every load (no
-// flicker, no hydration mismatch). WHY sort by points then accuracy?  A: a deterministic tie-break
-// so equal scores don't reshuffle between renders. WHY merge the user into the same array?  A: one
-// sort gives a consistent rank for everybody, including you.
+// DESIGN NOTE: WHY a seeded fake field? There is no backend to aggregate real players, and a board
+// of one looks empty; seeding from the handle gives the SAME 20 rivals on every load (no flicker,
+// no hydration mismatch). WHY sort by points then accuracy? A deterministic tie-break so equal
+// scores don't reshuffle between renders. WHY merge the user into the same array? One sort gives a
+// consistent rank for everybody, including you.
 "use client";
 
 // Deterministic helpers: fnv1a (string -> number) and seededRandom (number -> [0,1)).

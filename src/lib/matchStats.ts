@@ -2,14 +2,11 @@
 // FILE: src/lib/matchStats.ts  -  SIMULATED MATCH STATISTICS + MOMENTUM SERIES (deterministic,
 // seeded by fixture id)
 // =====================================================================================
-// KEYWORDS: deterministic mock data (fnv1a seed + seededRandom), values scale with match progress t
-// = minute/90 so they 'grow' live, coherence rules (shots >= goals + 1, on-target >= goals),
-// possession 'chasing' adjustment, random walk with mean reversion + goal spikes (momentum).
-// HONEST NOTE: EVERYTHING in this file is synthetic. It makes the stats and the demo momentum view
-// look plausible; it is not read from any feed. (When a live provider supplies real stats, the UI
+// NOTE: EVERYTHING in this file is synthetic. It makes the stats and the demo momentum view look
+// plausible; it is not read from any feed. (When a live provider supplies real stats, the UI
 // prefers those - see StatsPanel / LiveDetail.)
-// CROSS-Q: WHY seeded?  A: same match -> same numbers on reload, and they don't flicker between
-// renders. WHY gate by minute?  A: the numbers must grow as the match progresses and be 0-ish at
+// DESIGN NOTE: WHY seeded? Same match -> same numbers on reload, and they don't flicker between
+// renders. WHY gate by minute? The numbers must grow as the match progresses and be 0-ish at
 // kickoff.
 // fnv1a (string -> number hash) and seededRandom (number -> repeatable [0,1)).
 import { fnv1a, seededRandom } from "@/lib/utils";

@@ -2,15 +2,11 @@
 // FILE: src/app/predict/page.tsx  -  THE "/predict" ROUTE: player dashboard + prediction history +
 // open markets + settled markets
 // =====================================================================================
-// KEYWORDS: Next.js App Router page (the file name page.tsx = the route), 'use client' (hooks +
-// state), usePredictions (localStorage-backed hook), useFixtures (SWR polling), derived lists via
-// .filter, two-column split with Math.ceil, collapsible panel animated with CSS grid-rows, full-
-// bleed <video> hero.
 // WHAT IT DOES: shows the player's stats (IdentityBar), a collapsible list of past predictions
 // (PredictionsList), then two lanes of OPEN matches and two lanes of FINISHED matches; clicking a
 // row opens the match page where the prediction is actually made (PredictPanel).
-// CROSS-Q: WHY a Client Component?  A: it uses useState/hooks and browser-only storage; there is no
-// server data fetching here. WHY no backend for predictions?  A: they are saved in the browser
+// DESIGN NOTE: WHY a Client Component? It uses useState/hooks and browser-only storage; there is no
+// server data fetching here. WHY no backend for predictions? They are saved in the browser
 // (localStorage) and anchored on-chain via /api/commit - no accounts or database.
 // 'use client' = this module and its imports run in the browser (needed for useState and the custom
 // hooks below).
@@ -66,8 +62,8 @@ export default function PredictPage() {
   // histOpen: is the prediction-history panel expanded? Starts collapsed.
   const [histOpen, setHistOpen] = useState(false);
 
-  // OPEN markets = playable ones. WHY filter out 'postponed'/'finished' (cross-Q): a postponed
-  // match has no clock or odds, so it would render a dead card.
+  // OPEN markets = playable ones. WHY filter out 'postponed'/'finished': a postponed match has no
+  // clock or odds, so it would render a dead card.
   // Open = playable markets only (postponed no-shows would render a dead card).
   // `data?.fixtures ?? []` = safe default while loading, so .filter never runs on undefined.
   const open = (data?.fixtures ?? []).filter(

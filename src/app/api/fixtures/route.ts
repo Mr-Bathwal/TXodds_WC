@@ -1,13 +1,11 @@
 // FILE: src/app/api/fixtures/route.ts - GET /api/fixtures : the list of matches the whole UI polls
 // (every ~5 s via SWR, see lib/hooks.ts).
-// KEYWORDS: Route Handler, force-dynamic, no-store caching headers, searchParams filter by status,
-// the TxLineClient abstraction (live OR mock).
 // NextResponse for JSON replies.
-// CROSS-Q (brief): WHY an API route in front of the provider?  A: the browser never talks to TxLINE
+// DESIGN NOTE: WHY an API route in front of the provider? The browser never talks to TxLINE
 // directly (keys stay on the server, one shared cache, same JSON shape for mock and live). WHY
-// force-dynamic + no-store?  A: scores change every few seconds; a cached response would be stale.
-// HONEST NOTE: `status` from the query string is cast to MatchStatus without validation - an
-// unknown value simply matches nothing.
+// force-dynamic + no-store? Scores change every few seconds; a cached response would be stale.
+// NOTE: `status` from the query string is cast to MatchStatus without validation - an unknown value
+// simply matches nothing.
 import { NextResponse } from "next/server";
 // getTxLineClient() returns the live or mock provider; isLive() says which.
 import { getTxLineClient, isLive } from "@/lib/txline";

@@ -2,8 +2,6 @@
 // FILE: src/lib/utils.ts  -  SHARED UTILITIES: cn() (class merging), fnv1a() (hash), seededRandom()
 // (repeatable randomness), shortAddress()
 // =====================================================================================
-// KEYWORDS: clsx (conditional classes), tailwind-merge (resolve conflicting Tailwind classes),
-// FNV-1a hash, deterministic pseudo-random, wallet address shortening.
 // clsx: builds a class string from strings/arrays/objects/falsy values.
 import { clsx, type ClassValue } from "clsx";
 // twMerge: when two Tailwind classes conflict (p-2 vs p-4) keeps the LAST one.

@@ -2,19 +2,17 @@
 // FILE: src/app/api/webhooks/txline/route.ts  -  POST /api/webhooks/txline : "PUNDIT" TELEGRAM
 // ALERTS
 // =====================================================================================
-// KEYWORDS: webhook receiver, template-based commentary (NO AI/LLM), Telegram Bot API sendMessage,
-// optional env credentials, graceful no-op without them.
 // FLOW: an event ({ event, team, minute }) arrives -> pick a random canned template -> add a
 // market-context line -> if Telegram env vars exist, POST to the Telegram
 // Bot API; otherwise just log it and return success.
-// HONEST NOTES: the commentary is random picks from fixed text arrays (the code comments say
-// 'free', 'no OpenAI'); the endpoint does not authenticate the caller (no shared
+// NOTES: the commentary is random picks from fixed text arrays (the code comments say 'free', 'no
+// OpenAI'); the endpoint does not authenticate the caller (no shared
 // secret / signature check), so anyone who knows the URL could trigger messages; Markdown special
 // characters in `team` are not escaped.
 // NextResponse for JSON replies.
-// CROSS-Q (brief): WHY templates instead of an LLM?  A: free, deterministic and no API key - a
-// 'pundit' message is picked from canned strings with the team name filled in. WHY a webhook?  A:
-// lets an external feed push events (goal, red card...) instead of us polling. HONEST/SECURITY
+// DESIGN NOTE: WHY templates instead of an LLM? Free, deterministic and no API key - a 'pundit'
+// message is picked from canned strings with the team name filled in. WHY a webhook? Lets an
+// external feed push events (goal, red card...) instead of us polling. SECURITY
 // NOTES: the endpoint has NO authentication or signature check, so anyone who can reach the URL
 // could trigger Telegram messages (spam); the payload is not validated beyond reading three fields;
 // Telegram credentials come only from env vars and nothing is sent when they are missing (it only

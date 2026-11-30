@@ -2,15 +2,12 @@
 // FILE: src/lib/api-football.ts  -  SERVER-ONLY CLIENT FOR API-FOOTBALL v3 (api-sports.io): events,
 // statistics, lineups, daily fixtures
 // =====================================================================================
-// KEYWORDS: 'server-only', API key from process.env (never in the browser), headers x-rapidapi-key
-// / x-rapidapi-host, in-memory TTL cache, Free-plan constraints (100 requests/day, only +-1 day
-// window), Promise.all for parallel requests, graceful null when no key.
-// SECURITY / CROSS-Q: WHY server-only?  A: the API key must never reach the browser; the build
-// fails if a client component imports this file. WHY cache?  A: the Free plan allows 100 calls/day.
-// WHY +-1 day candidates?  A: the two providers can disagree on the date (timezones).
-// HONEST NOTES: the cache is per-process memory (lost on restart, not shared between server
-// instances); team matching is a loose `includes` on normalised names; without API_FOOTBALL_KEY
-// every function returns empty/null and the app falls back to ESPN or estimates.
+// SECURITY / DESIGN NOTE: WHY server-only? The API key must never reach the browser; the build
+// fails if a client component imports this file. WHY cache? The Free plan allows 100 calls/day. WHY
+// +-1 day candidates? The two providers can disagree on the date (timezones).
+// NOTES: the cache is per-process memory (lost on restart, not shared between server instances);
+// team matching is a loose `includes` on normalised names; without API_FOOTBALL_KEY every function
+// returns empty/null and the app falls back to ESPN or estimates.
 // 'server-only': prevents this module (and the key) from being bundled into client code.
 import "server-only";
 

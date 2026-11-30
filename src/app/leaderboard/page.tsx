@@ -2,16 +2,12 @@
 // FILE: src/app/leaderboard/page.tsx  -  THE "/leaderboard" ROUTE: podium (top 3) + your rank band
 // + "Claim Winnings" box + ledger table (top 20)
 // =====================================================================================
-// KEYWORDS: usePredictions (your stats from localStorage), buildLeaderboard (seeded fake field +
-// your real row), podium order [2nd, 1st, 3rd], confetti burst (seeded, CSS custom properties),
-// spotlight hover (CSS vars --mx/--my set on mousemove), useWallet().signMessage (wallet
-// signature), fetch POST /api/claim, localStorage bankroll (adjustBalance).
-// HONEST NOTES: the 20 competitors are a DETERMINISTIC FAKE FIELD (lib/leaderboard.ts) - only your
-// row is real. Your points are your local bankroll (browser localStorage), so 'Claim Winnings'
-// trades a number the browser itself holds for DEVNET play-money SOL (see the security notes in
+// NOTES: the 20 competitors are a DETERMINISTIC FAKE FIELD (lib/leaderboard.ts) - only your row is
+// real. Your points are your local bankroll (browser localStorage), so 'Claim Winnings' trades a
+// number the browser itself holds for DEVNET play-money SOL (see the security notes in
 // api/claim/route.ts).
-// CROSS-Q: WHY 'use client'?  A: hooks, wallet adapter, localStorage and mouse events. WHY no
-// backend ranking?  A: no accounts/database; a real board needs a server aggregating everyone's on-
+// DESIGN NOTE: WHY 'use client'? Hooks, wallet adapter, localStorage and mouse events. WHY no
+// backend ranking? No accounts/database; a real board needs a server aggregating everyone's on-
 // chain predictions.
 // 'use client': this page uses hooks, browser storage and the wallet adapter.
 "use client";
@@ -185,7 +181,7 @@ export default function LeaderboardPage() {
   // Default display name until the effect below reads the real one.
   const [name, setName] = useState("You");
 
-  // Runs once after mount: reads the local identity. WHY an effect?  A: it uses localStorage, which
+  // Runs once after mount: reads the local identity. WHY an effect? It uses localStorage, which
   // doesn't exist during server rendering.
   useEffect(() => {
     // Identity = persisted ed25519 keypair (public key as base58).
@@ -316,8 +312,8 @@ function Row({ row }: { row: LeaderRow }) {
     // Row wrapper: spotlight effect (see onMouseMove).
     <div
       // Spotlight: on mouse move set CSS variables --mx/--my to the pointer position INSIDE the
-      // row; the `.spot-row` CSS draws a radial gradient at that point. WHY CSS variables
-      // (cross-Q)?  A: no React state => no re-render per mouse move.
+      // row; the `.spot-row` CSS draws a radial gradient at that point. WHY CSS variables? No React
+      // state => no re-render per mouse move.
       onMouseMove={(e) => {
         // currentTarget = the element the handler is attached to (the row), not a child.
         const el = e.currentTarget;
@@ -415,7 +411,7 @@ function ClaimRewards({ points }: { points: number }) {
     // try/catch: any wallet rejection or server error ends in the error state.
     try {
       // The message that gets signed (includes the surplus so the signature is for THIS claim).
-      // HONEST NOTE: no nonce/expiry, so a signed message could be replayed (see /api/claim notes).
+      // NOTE: no nonce/expiry, so a signed message could be replayed (see /api/claim notes).
       const message = `Claim MatchPulse rewards for ${surplus} points`;
       // Wallet pops up a sign request; returns the signature as bytes. TextEncoder turns the string
       // into bytes.

@@ -1,25 +1,20 @@
 // =====================================================================================
 // FILE: src/lib/predictions.ts  -  THE LOCAL "GAME ENGINE": BANKROLL, STAKES, SETTLEMENT, STATS
 // =====================================================================================
-// KEYWORDS: localStorage persistence, free-to-play points (not money), bankroll / stake / odds
-// payout = stake x odds, auto-settlement of finished matches,
-//           CustomEvent pub-sub ('matchpulse:predictions'), derived stats (accuracy, streaks),
-// discriminated union switch.
-// HONEST NOTES: everything here lives in the user's BROWSER (localStorage) - no server balance, so
-// a user can edit it in DevTools; the top-up is effectively unlimited
+// NOTES: everything here lives in the user's BROWSER (localStorage) - no server balance, so a user
+// can edit it in DevTools; the top-up is effectively unlimited
 // (cooldown 0 and BUST_THRESHOLD = Infinity are demo settings); settlement runs on the client when
 // a fixture shows 'finished'; 'next_goal' bets are VOIDED (refunded),
 // not graded.
 // 'use client': localStorage and window events.
-// CROSS-Q (brief): WHY localStorage?  A: no backend or accounts in this app; the file keeps a play-
-// money bankroll plus the list of picks in the browser. HONEST NOTE: that makes balances/results
-// editable by the user - the on-chain anchor only proves WHEN a pick was committed, not that the
-// bankroll is honest. WHY versioned keys (.v1)?  A: a future shape change can use .v2 without
-// crashing on old data. WHY a window event after every write?  A: lets every usePredictions()
-// instance refresh without a Context provider. WHY payout = stake x odds?  A: standard decimal-odds
-// maths; the stake is deducted at placement, so a win nets (odds - 1) x stake, a loss needs no
-// further change. WHY push -> void?  A: over/under exactly on the line is a push in betting: stake
-// refunded.
+// DESIGN NOTE: WHY localStorage? No backend or accounts in this app; the file keeps a play- money
+// bankroll plus the list of picks in the browser. NOTE: that makes balances/results editable by the
+// user - the on-chain anchor only proves WHEN a pick was committed, not that the bankroll is
+// honest. WHY versioned keys (.v1)? A future shape change can use .v2 without crashing on old data.
+// WHY a window event after every write? Lets every usePredictions() instance refresh without a
+// Context provider. WHY payout = stake x odds? Standard decimal-odds maths; the stake is deducted
+// at placement, so a win nets (odds - 1) x stake, a loss needs no further change. WHY push -> void?
+// Over/under exactly on the line is a push in betting: stake refunded.
 "use client";
 
 // Types only (no runtime import): the Pick union and the Fixture / MatchResult shapes.
@@ -64,7 +59,7 @@ export const TOPUP_AMOUNT = 100_000; // Increased for demo
 // Demo settings: cooldown removed and the 'bust' threshold set to Infinity so top-up is always
 // allowed.
 // Demo knobs: with cooldown 0 and BUST_THRESHOLD = Infinity, `canTopUp()` is ALWAYS true - the
-// bankroll can be refilled at any time (HONEST NOTE: not a real economy).
+// bankroll can be refilled at any time (NOTE: not a real economy).
 const TOPUP_COOLDOWN = 0; // Removed cooldown for demo
 const BUST_THRESHOLD = Infinity; // Always allow top up
 
@@ -190,8 +185,8 @@ function isCorrect(pick: Pick, result: MatchResult): "won" | "lost" | "void" {
       return (pick.value === "over") === over ? "won" : "lost";
     }
     // next_goal is not graded after the fact -> void (refund).
-    // HONEST NOTE: next_goal picks are never graded after the fact; they always settle as 'void'
-    // (refund) in this client code.
+    // NOTE: next_goal picks are never graded after the fact; they always settle as 'void' (refund)
+    // in this client code.
     case "next_goal":
       return "void"; // settled live elsewhere; not graded post-hoc
   }

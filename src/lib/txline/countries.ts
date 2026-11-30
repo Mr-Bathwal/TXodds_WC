@@ -2,11 +2,9 @@
 // FILE: src/lib/txline/countries.ts  -  COUNTRY NAME -> { flag ISO code, 3-letter code } LOOKUP
 // (used by the LIVE TxLINE client)
 // =====================================================================================
-// KEYWORDS: lookup table (Record<string, Country>), normalisation (trim + lowercase), graceful
-// fallback (derived code, no flag).
-// CROSS-Q: WHY a table?  A: the live feed gives only team NAMES; the UI needs a flagcdn ISO code
-// and a short code. WHY a fallback?  A: unknown countries must still render (a code chip instead of
-// a broken image).
+// DESIGN NOTE: WHY a table? The live feed gives only team NAMES; the UI needs a flagcdn ISO code
+// and a short code. WHY a fallback? Unknown countries must still render (a code chip instead of a
+// broken image).
 /**
  * Maps national-team names (as TxLINE returns them) to a flagcdn ISO code and a
  * short 3-letter code, so live fixtures render with real flags. Falls back to a

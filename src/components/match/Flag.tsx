@@ -2,8 +2,8 @@
 // https://flagcdn.com/br.svg) or a text chip when there is no flag code.
 import { cn } from "@/lib/utils";
 
-// WHY an image and not an emoji flag (cross-Q)?  A: Windows/Chromium render flag emoji as two
-// letters; SVG looks the same everywhere.
+// WHY an image and not an emoji flag? Windows/Chromium render flag emoji as two letters; SVG looks
+// the same everywhere.
 /**
  * Crisp SVG country flag (flagcdn) with the 3-letter code as graceful alt text.
  * Avoids the Windows/Chromium flag-emoji fallback (which renders as letter pairs).
@@ -38,9 +38,8 @@ export function Flag({
   }
   // Normal case: an <img> from the CDN.
   return (
-    // WHY plain <img> not next/image (cross-Q)?  A: remote tiny SVGs don't benefit from
-    // optimisation and next/image would need remotePatterns config; the lint rule is switched off
-    // for this line.
+    // WHY plain <img> not next/image? Remote tiny SVGs don't benefit from optimisation and
+    // next/image would need remotePatterns config; the lint rule is switched off for this line.
     // eslint-disable-next-line @next/next/no-img-element
     <img
       // SVG URL built from the ISO code.

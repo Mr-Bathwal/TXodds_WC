@@ -2,14 +2,11 @@
 // FILE: src/components/three/MiniBall.tsx  -  SMALL INTERACTIVE 3D FOOTBALL for page headers (used
 // on /matches via next/dynamic ssr:false)
 // =====================================================================================
-// KEYWORDS: React Three Fiber (<Canvas>, useFrame), THREE.MathUtils.lerp (smoothing), refs to 3D
-// objects (mesh/group), pointer-based tilt (state.pointer), click handler on a 3D object (onClick
-// on <group>), capped DPR + low-power GPU hint, procedural texture (ballTexture.ts).
-// CROSS-Q: WHY R3F?  A: write three.js scenes declaratively as React components; the render loop is
-// handled by Canvas. WHY dpr={[1, 1.5]}?  A: cap the pixel ratio to protect performance. WHY
-// powerPreference 'low-power'?  A: this is only decoration, avoid waking the discrete GPU. WHY
-// mutate refs in useFrame instead of state?  A: per-frame state updates would re-render React 60
-// times a second.
+// DESIGN NOTE: WHY R3F? Write three.js scenes declaratively as React components; the render loop is
+// handled by Canvas. WHY dpr={[1, 1.5]}? Cap the pixel ratio to protect performance. WHY
+// powerPreference 'low-power'? This is only decoration, avoid waking the discrete GPU. WHY mutate
+// refs in useFrame instead of state? Per-frame state updates would re-render React 60 times a
+// second.
 // 'use client': needs the browser (WebGL).
 "use client";
 

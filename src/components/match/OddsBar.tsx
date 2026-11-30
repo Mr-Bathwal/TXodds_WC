@@ -2,8 +2,6 @@
 // FILE: src/components/match/OddsBar.tsx  -  3-SEGMENT 1X2 ODDS BAR (home / draw / away) sized by
 // implied probability
 // =====================================================================================
-// KEYWORDS: implied probability = 1/odds, proportional widths via inline style (percentages),
-// normalisation by total (bookmaker margin makes the sum > 100).
 import type { Odds } from "@/lib/txline";
 import { formatOdds, impliedProb } from "@/lib/format";
 import { cn } from "@/lib/utils";

@@ -2,12 +2,9 @@
 // FILE: src/lib/txline/mock.ts  -  THE OFFLINE "FAKE TxLINE": World Cup fixtures whose scores,
 // minutes and odds are computed from the WALL CLOCK
 // =====================================================================================
-// KEYWORDS: deterministic mock data (seeded by fixture id with fnv1a + seededRandom), time-derived
-// state (kickoff offsets relative to NOW so there is always a live/finished/upcoming mix),
-// implements TxLineClient, odds model with a 5% bookmaker margin.
-// HONEST NOTES: everything here is SIMULATED. The 'verification' (signature, Merkle root) is
-// random-looking text generated from a seed, so in mock mode the 'Verified on-chain' badge points
-// at a fake proof; the match clock is idealised (45 + 15 break + 45, no stoppage time).
+// NOTES: everything here is SIMULATED. The 'verification' (signature, Merkle root) is random-
+// looking text generated from a seed, so in mock mode the 'Verified on-chain' badge points at a
+// fake proof; the match clock is idealised (45 + 15 break + 45, no stoppage time).
 // Seeded helpers: fnv1a hashes a string to a number; seededRandom turns a number into a repeatable
 // pseudo-random in [0,1).
 import { fnv1a, seededRandom } from "@/lib/utils";
@@ -22,8 +19,8 @@ import type {
   TxLineClient,
 } from "./types";
 
-// WHY deterministic AND time-based (cross-Q): seeded by id so a reload shows the same scorers;
-// derived from the clock so the demo evolves live without a backend.
+// WHY deterministic AND time-based: seeded by id so a reload shows the same scorers; derived from
+// the clock so the demo evolves live without a backend.
 /**
  * Mock TxLINE provider.
  *

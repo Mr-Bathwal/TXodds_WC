@@ -1,11 +1,9 @@
 // FILE: src/app/api/fixtures/[id]/route.ts - GET /api/fixtures/:id : one match plus its final
 // result (polled every ~4 s on the match page via useFixture).
-// KEYWORDS: dynamic route segment [id], params is a PROMISE in this Next.js version (must be
-// awaited), 404 handling.
 // NextResponse for JSON replies.
-// CROSS-Q (brief): WHY await params?  A: in this Next version the dynamic route params arrive as a
-// Promise. WHY return result as well?  A: the match page and the prediction settlement need the
-// final result of a finished match in the same call.
+// DESIGN NOTE: WHY await params? In this Next version the dynamic route params arrive as a Promise.
+// WHY return result as well? The match page and the prediction settlement need the final result of
+// a finished match in the same call.
 import { NextResponse } from "next/server";
 // The provider factory (live or mock).
 import { getTxLineClient } from "@/lib/txline";

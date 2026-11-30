@@ -2,13 +2,9 @@
 // FILE: src/components/three/FootballScene.tsx  -  FULL "HERO" FOOTBALL SCENE (ball + floodlight
 // beams + sparkles + bloom)   [NOT CURRENTLY IMPORTED BY ANY PAGE - unused/experimental]
 // =====================================================================================
-// KEYWORDS: R3F Canvas, useFrame + lerp for responsive placement (state.viewport.width) and cursor
-// lean, kick impulse on click, THREE.CanvasTexture drawn in code (duplicate of ballTexture.ts),
-// additive translucent cones as floodlight beams, drei Environment/Lightformer/Sparkles/Float,
-// Bloom post-processing.
-// CROSS-Q: WHY is the texture function duplicated here?  A: this file predates ballTexture.ts
-// (extracted for MiniBall); the copy was not removed. WHY pass colours as props?  A: WebGL
-// materials can't read CSS variables, so the theme hands hex strings in.
+// DESIGN NOTE: WHY is the texture function duplicated here? This file predates ballTexture.ts
+// (extracted for MiniBall); the copy was not removed. WHY pass colours as props? WebGL materials
+// can't read CSS variables, so the theme hands hex strings in.
 // 'use client': WebGL.
 "use client";
 

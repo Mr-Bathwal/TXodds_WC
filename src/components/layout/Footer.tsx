@@ -2,8 +2,6 @@
 // FILE: src/components/layout/Footer.tsx  -  SITE FOOTER (rendered once in app/layout.tsx under
 // <main>)
 // =====================================================================================
-// KEYWORDS: Server Component (no 'use client', no hooks), static JSX, responsive flex (column on
-// mobile, row from sm:), attribution links with rel="noreferrer".
 import Link from "next/link";
 
 // Footer is a pure presentational Server Component: no state, so it ships no client JS of its own.

@@ -2,13 +2,9 @@
 // FILE: src/components/predict/IdentityBar.tsx  -  THE PLAYER HEADER on /predict: avatar + editable
 // display name + short wallet-style key + points + stat band
 // =====================================================================================
-// KEYWORDS: local ed25519 identity (getIdentity from lib/solana/identity.ts, stored in localStorage
-// - NOT a connected wallet), deterministic gradient avatar from the public key, inline-editable
-// text (edit mode toggled with state, commit on blur/Enter), shortAddress, derived stats passed in
-// as props.
-// CROSS-Q: WHY an effect to load the identity?  A: it reads localStorage, which doesn't exist on
-// the server render. WHY a generated gradient instead of an image?  A: no upload/storage needed and
-// it is stable per key.
+// DESIGN NOTE: WHY an effect to load the identity? It reads localStorage, which doesn't exist on
+// the server render. WHY a generated gradient instead of an image? No upload/storage needed and it
+// is stable per key.
 // 'use client': state, effects, localStorage.
 "use client";
 

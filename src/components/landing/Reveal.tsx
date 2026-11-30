@@ -2,11 +2,9 @@
 // FILE: src/components/landing/Reveal.tsx  -  SCROLL-INTO-VIEW ANIMATION WRAPPER (used on the
 // landing page)
 // =====================================================================================
-// KEYWORDS: framer-motion ('motion/react'), whileInView, viewport={{ once: true }}, initial/animate
-// states, custom cubic-bezier easing, delay prop for staggering.
-// CROSS-Q: WHY once:true?  A: animate only the first time it scrolls in; re-triggering on every
-// scroll would be distracting and costs work. WHY a wrapper component?  A: reuse one animation
-// recipe on many blocks.
+// DESIGN NOTE: WHY once:true? Animate only the first time it scrolls in; re-triggering on every
+// scroll would be distracting and costs work. WHY a wrapper component? Reuse one animation recipe
+// on many blocks.
 // 'use client': framer-motion animations run in the browser (they use effects/observers).
 "use client";
 

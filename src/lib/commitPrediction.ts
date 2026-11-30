@@ -1,22 +1,17 @@
 // =====================================================================================
 // FILE: src/lib/commitPrediction.ts  -  THE CLIENT-SIDE "PLACE A PREDICTION" FLOW
 // =====================================================================================
-// KEYWORDS: build Commitment -> serialise -> SIGN (in-browser key or a linked wallet) -> POST
-// /api/commit -> save Prediction locally. crypto.randomUUID (nonce),
-//           dynamic import of bs58, error propagation (throws so the UI can show it), localStorage
-// persistence via addPrediction.
-// HONEST NOTE: after the server returns, the prediction (stake, odds, status) is stored ONLY in
-// this browser's localStorage; the chain holds just the hash.
+// NOTE: after the server returns, the prediction (stake, odds, status) is stored ONLY in this
+// browser's localStorage; the chain holds just the hash.
 // 'use client': uses the browser identity (localStorage) and crypto.randomUUID.
-// CROSS-Q (brief): WHY sign the commitment in the browser?  A: the ed25519 signature lets the
-// server (and anyone later) verify that the holder of this key made exactly this pick - no trust in
-// the client's say-so. WHY a random nonce (UUID)?  A: two identical picks must produce different
-// hashes, and the nonce doubles as the prediction id. WHY hash + anchor on Solana?  A: the
-// transaction's block time is a public timestamp, proving the pick existed before the result. WHY
-// the same canonical string on client and server?  A: both must serialise the commitment
-// identically or hash/signature checks fail. HONEST NOTE: createdAt comes from the client clock,
-// and the server route does not compare it with the kickoff time or keep a replay store (see
-// api/commit/route.ts).
+// DESIGN NOTE: WHY sign the commitment in the browser? The ed25519 signature lets the server (and
+// anyone later) verify that the holder of this key made exactly this pick - no trust in the
+// client's say-so. WHY a random nonce (UUID)? Two identical picks must produce different hashes,
+// and the nonce doubles as the prediction id. WHY hash + anchor on Solana? The transaction's block
+// time is a public timestamp, proving the pick existed before the result. WHY the same canonical
+// string on client and server? Both must serialise the commitment identically or hash/signature
+// checks fail. NOTE: createdAt comes from the client clock, and the server route does not compare
+// it with the kickoff time or keep a replay store (see api/commit/route.ts).
 "use client";
 
 // getIdentity = the in-browser keypair; signMessage = sign with it.
@@ -35,7 +30,7 @@ function oddsForPick(fixture: Fixture, pick: Pick): number {
   if (pick.market === "1x2") return fixture.odds[pick.value];
   // Over/under uses a fixed 1.9 (hard-coded 'symmetric demo line').
   if (pick.market === "over_under") return 1.9; // symmetric demo line
-  // Next-goal uses a fixed 2.5. HONEST NOTE: these two are placeholders, not market odds.
+  // Next-goal uses a fixed 2.5. NOTE: these two are placeholders, not market odds.
   return 2.5; // next_goal
 }
 

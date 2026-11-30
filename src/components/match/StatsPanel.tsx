@@ -2,14 +2,11 @@
 // FILE: src/components/match/StatsPanel.tsx  -  "MATCH STATS" DUEL BOARD: two team headers + rows
 // (possession, shots, on target, corners, cards, fouls/free kicks, xG) with mirrored bars
 // =====================================================================================
-// KEYWORDS: data-source priority chain (pre-match zeros > live per-side detail > TxLINE real totals
-// > simulated stats), hover side detection (left 40% / right 40%), controlled hover state, mirrored
-// proportional bars (home share %), inline SVG icon switch, useMemo.
 // WHICH NUMBERS ARE REAL?  Row source in order: (1) status 'scheduled' -> zero board; (2)
 // fixture.live (ESPN / API-Football / TxLINE-decoded / synthetic estimate, shown in the badge); (3)
 // fixture.liveStats (TxLINE's REAL cumulative corners + yellow cards only); (4)
 // computeStats(fixture) = SIMULATED numbers (matchStats.ts).
-// CROSS-Q: WHY a priority chain?  A: different providers return different fields; the UI shows the
+// DESIGN NOTE: WHY a priority chain? Different providers return different fields; the UI shows the
 // most real data available and labels its provenance.
 // 'use client': hover state and mouse events.
 "use client";

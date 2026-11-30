@@ -2,8 +2,6 @@
 // FILE: src/lib/format.ts  -  PURE DISPLAY HELPERS (kickoff time text, implied probability, odds
 // formatting)
 // =====================================================================================
-// KEYWORDS: pure functions (no side effects), Date + toLocaleString (user's locale), decimal odds
-// -> implied probability = 1/odds.
 /** Display helpers for dates, odds and on-chain values. */
 
 // formatKickoff(iso): turn an ISO date string into human text depending on how far away it is.

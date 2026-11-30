@@ -2,13 +2,9 @@
 // FILE: src/components/three/GlobalBackground.tsx  -  THE FIXED 3D BACKGROUND BEHIND EVERY PAGE
 // (drifting particles + receding pitch grid), mounted once in app/layout.tsx
 // =====================================================================================
-// KEYWORDS: React Three Fiber <Canvas>, <points> + BufferGeometry with a Float32Array of 500 random
-// positions, additive blending, parallax toward the pointer (useFrame + lerp), fixed/-z-10
-// container with pointer-events-none, eventSource on document.body (so pointer moves register even
-// though the canvas is behind the page).
-// CROSS-Q: WHY eventSource = document.body?  A: the canvas is behind the UI (pointer-events: none),
-// so it would never receive mouse events itself. WHY antialias false and dpr max 1.25?  A: it's a
-// background; save GPU. WHY random positions inside useMemo?  A: generated once, otherwise the
+// DESIGN NOTE: WHY eventSource = document.body? The canvas is behind the UI (pointer-events: none),
+// so it would never receive mouse events itself. WHY antialias false and dpr max 1.25? It's a
+// background; save GPU. WHY random positions inside useMemo? Generated once, otherwise the
 // particles would jump on every re-render.
 // 'use client': WebGL needs the browser.
 "use client";

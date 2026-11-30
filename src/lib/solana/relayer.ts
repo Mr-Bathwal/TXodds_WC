@@ -2,22 +2,19 @@
 // FILE: src/lib/solana/relayer.ts  -  THE "RELAYER PAYS" SERVICE THAT ANCHORS COMMITMENTS ON SOLANA
 // (server only)
 // =====================================================================================
-// KEYWORDS: Solana devnet, Memo program, relayer (fee payer), Transaction + TransactionInstruction,
-// sendTransaction, confirmTransaction ('confirmed'),
-//           graceful degradation to a SIMULATED anchor, deterministic fake signature.
 // IDEA: the user never pays gas. The server holds a funded devnet keypair (SOLANA_RELAYER_SECRET)
 // and pays to write the commitment hash into a Memo transaction.
-// HONEST NOTE: with NO secret configured - or if the RPC / funding fails - the code returns a
+// NOTE: with NO secret configured - or if the RPC / funding fails - the code returns a
 // deterministic SIMULATED signature and sets `simulated: true`.
 // The UI shows that flag; a simulated anchor is NOT on-chain and proves nothing about timing.
 // `server-only`: this file holds a secret key, so importing it in client code is a build error.
-// CROSS-Q (brief): WHY a relayer?  A: users sign picks but don't hold SOL; a server wallet pays the
-// transaction fee (the 'gasless' pattern). WHY the Memo program?  A: it lets any text be stored in
-// a transaction with no custom on-chain program to write or deploy. WHY a simulated fallback?  A:
-// demos must never break without a funded key or RPC. HONEST NOTES: (1) a simulated anchor's
-// signature is FAKE, so its explorer link would not show a real transaction (the UI labels it
-// 'devnet demo'); (2) ANY error silently degrades to a simulated anchor; (3) 'server-only' keeps
-// SOLANA_RELAYER_SECRET out of the browser bundle.
+// DESIGN NOTE: WHY a relayer? Users sign picks but don't hold SOL; a server wallet pays the
+// transaction fee (the 'gasless' pattern). WHY the Memo program? It lets any text be stored in a
+// transaction with no custom on-chain program to write or deploy. WHY a simulated fallback? Demos
+// must never break without a funded key or RPC. NOTES: (1) a simulated anchor's signature is FAKE,
+// so its explorer link would not show a real transaction (the UI labels it 'devnet demo'); (2) ANY
+// error silently degrades to a simulated anchor; (3) 'server-only' keeps SOLANA_RELAYER_SECRET out
+// of the browser bundle.
 // 'server-only': build fails if a client component imports this module (protects the secret key).
 import "server-only";
 // Solana web3.js building blocks.

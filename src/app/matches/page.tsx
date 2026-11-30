@@ -2,18 +2,15 @@
 // FILE: src/app/matches/page.tsx  -  THE "/matches" ROUTE ("Match Center"): scrolling ticker + 3
 // lanes (live / upcoming / finished) + full list view (?view=live)
 // =====================================================================================
-// KEYWORDS: useSearchParams (query string state) wrapped in <Suspense>, SWR via useFixtures,
-// next/dynamic with ssr:false for a three.js ball, CSS marquee ticker (duplicated list), derived
-// `byView` buckets, theme context (useTheme).
 // TWO MODES:  /matches -> three parallel lanes;  /matches?view=live|upcoming|finished -> one
 // dedicated full list.
-// CROSS-Q: WHY wrap in <Suspense>?  A: useSearchParams opts the route into client-side rendering;
+// DESIGN NOTE: WHY wrap in <Suspense>? UseSearchParams opts the route into client-side rendering;
 // Next requires a Suspense boundary or the production build fails/de-opts the whole page. WHY keep
-// `view` in the URL (not useState)?  A: shareable links, back button works, no extra state.
+// `view` in the URL (not useState)? Shareable links, back button works, no extra state.
 // 'use client': uses hooks (SWR, theme context, search params) and event-driven UI.
 "use client";
 
-// Suspense: boundary needed around the component that calls useSearchParams (see the CROSS-Q
+// Suspense: boundary needed around the component that calls useSearchParams (see the design note
 // above).
 import { Suspense } from "react";
 // next/link: client-side navigation without a full reload.

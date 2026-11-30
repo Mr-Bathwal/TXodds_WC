@@ -2,14 +2,10 @@
 // FILE: src/components/match/FixtureRow.tsx  -  ONE MATCH ROW in the lists (/matches lanes,
 // /predict lanes): teams + score/countdown + odds chips + live progress line
 // =====================================================================================
-// KEYWORDS: Next <Link> as the whole row (clickable card -> /match/[id]), spotlight hover via CSS
-// variables (--mx/--my), CSS grid [1fr_auto_1fr] (teams left/right, score centre), conditional
-// rendering by status (live / finished / scheduled), live Countdown with setInterval, implied-
-// probability odds chips, `compact` variant for narrow columns.
-// CROSS-Q: WHY the whole row is a <Link>?  A: big tap target + native keyboard/middle-click
-// behaviour. WHY CSS variables for the hover spotlight?  A: updating a DOM style property avoids a
-// React re-render per mouse move. WHY a per-row Countdown component?  A: only scheduled rows need
-// the 1-second timer; the row itself stays static.
+// DESIGN NOTE: WHY the whole row is a <Link>? Big tap target + native keyboard/middle-click
+// behaviour. WHY CSS variables for the hover spotlight? Updating a DOM style property avoids a
+// React re-render per mouse move. WHY a per-row Countdown component? Only scheduled rows need the
+// 1-second timer; the row itself stays static.
 // 'use client': uses state/effects and mouse events.
 "use client";
 
@@ -280,8 +276,8 @@ export function FixtureRow({
 
       {/* live progress thread on the bottom edge */}
       {/* LIVE PROGRESS THREAD: a 1px line along the bottom whose coloured part's width = */}
-      {/* minute / 90 (only for live matches with a minute). HONEST NOTE: the width is not */}
-      {/* clamped, so a minute above 90 (stoppage/extra time) would draw past 100%. */}
+      {/* minute / 90 (only for live matches with a minute). NOTE: the width is not clamped, */}
+      {/* so a minute above 90 (stoppage/extra time) would draw past 100%. */}
       {isLive && fixture.minute !== null && (
         <div className="mt-4 h-px w-full bg-surface-2">
           <div

@@ -1,21 +1,18 @@
 // =====================================================================================
 // FILE: src/lib/solana/identity.ts  -  "NO WALLET NEEDED" IDENTITY (browser only)
 // =====================================================================================
-// KEYWORDS: ed25519 keypair, localStorage persistence, Keypair.generate, tweetnacl detached
-// signatures, base58 (bs58), module-level cache.
 // IDEA: on first visit we generate a real Solana keypair and keep it in localStorage, so the user
 // can SIGN predictions without installing a wallet.
-// HONEST NOTE: the SECRET key sits in localStorage in plain base58 - fine for a free-to-play demo
+// NOTE: the SECRET key sits in localStorage in plain base58 - fine for a free-to-play demo
 // identity, NOT for anything holding value. Clearing site data
 // loses the identity. Linking a real wallet (Phantom) is the optional upgrade (see WalletProvider /
 // commitPrediction's `wallet` argument).
 // 'use client': uses localStorage and window, which exist only in the browser.
-// CROSS-Q (brief): WHY an in-browser keypair?  A: lets a user sign picks with no wallet, seed
-// phrase or SOL; the relayer pays the fee. HONEST/SECURITY NOTE: the SECRET KEY is stored in plain
-// localStorage (anyone with access to the browser profile, or any XSS, can read it) - acceptable
-// only for a play-money demo identity. WHY tweetnacl and not WebCrypto?  A: ed25519 (Solana's
-// curve) works the same in browser and Node. WHY a module-level cache?  A: decode the key once
-// instead of on every call.
+// DESIGN NOTE: WHY an in-browser keypair? Lets a user sign picks with no wallet, seed phrase or
+// SOL; the relayer pays the fee. SECURITY NOTE: the SECRET KEY is stored in plain localStorage
+// (anyone with access to the browser profile, or any XSS, can read it) - acceptable only for a
+// play-money demo identity. WHY tweetnacl and not WebCrypto? Ed25519 (Solana's curve) works the
+// same in browser and Node. WHY a module-level cache? Decode the key once instead of on every call.
 "use client";
 
 // Solana's Keypair type (public + secret key).
