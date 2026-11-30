@@ -1,8 +1,24 @@
+// =====================================================================================
+// FILE: src/lib/predictions.ts  -  THE LOCAL "GAME ENGINE": BANKROLL, STAKES, SETTLEMENT, STATS
+// =====================================================================================
+// KEYWORDS: localStorage persistence, free-to-play points (not money), bankroll / stake / odds
+// payout = stake x odds, auto-settlement of finished matches,
+//           CustomEvent pub-sub ('matchpulse:predictions'), derived stats (accuracy, streaks),
+// discriminated union switch.
+// HONEST NOTES: everything here lives in the user's BROWSER (localStorage) - no server balance, so
+// a user can edit it in DevTools; the top-up is effectively unlimited
+// (cooldown 0 and BUST_THRESHOLD = Infinity are demo settings); settlement runs on the client when
+// a fixture shows 'finished'; 'next_goal' bets are VOIDED (refunded),
+// not graded.
+// 'use client': localStorage and window events.
 "use client";
 
+// Types only (no runtime import): the Pick union and the Fixture / MatchResult shapes.
 import type { Pick } from "@/lib/solana/commitment";
 import type { Fixture, MatchResult } from "@/lib/txline";
 
+// A saved prediction: the pick, the anchor info (hash, tx signature, explorer, simulated flag), the
+// odds locked at commit, the stake, and its settlement state.
 /** A committed prediction with its on-chain anchor and settlement state. */
 export interface Prediction {
   id: string;
@@ -26,13 +42,17 @@ export interface Prediction {
   points: number;
 }
 
+// localStorage keys (versioned).
 const KEY = "matchpulse.predictions.v1";
 const BAL_KEY = "matchpulse.bankroll.v1";
 
+// Free-to-play economy knobs: start with 10,000 points, minimum stake 10, top-up of 100,000.
 /** Free-to-play economy knobs. */
 export const START_BALANCE = 10_000;
 export const MIN_STAKE = 10;
 export const TOPUP_AMOUNT = 100_000; // Increased for demo
+// Demo settings: cooldown removed and the 'bust' threshold set to Infinity so top-up is always
+// allowed.
 const TOPUP_COOLDOWN = 0; // Removed cooldown for demo
 const BUST_THRESHOLD = Infinity; // Always allow top up
 
@@ -41,12 +61,17 @@ interface Bankroll {
   lastTopUp: number;
 }
 
+// emit(): broadcast a window event so every component using usePredictions refreshes (a simple pub-
+// sub).
 function emit() {
   window.dispatchEvent(new Event("matchpulse:predictions"));
 }
 
+// ---- bankroll ----
 /* ------------------------------ bankroll ------------------------------ */
 
+// loadBankroll: read { balance, lastTopUp } safely - SSR (no window), missing or corrupt JSON all
+// fall back to the starting balance.
 function loadBankroll(): Bankroll {
   if (typeof window === "undefined") return { balance: START_BALANCE, lastTopUp: 0 };
   try {
@@ -58,21 +83,25 @@ function loadBankroll(): Bankroll {
   }
 }
 
+// Save and notify listeners.
 function saveBankroll(b: Bankroll): void {
   localStorage.setItem(BAL_KEY, JSON.stringify(b));
   emit();
 }
 
+// getBalance: never negative, rounded.
 export function getBalance(): number {
   return Math.max(0, Math.round(loadBankroll().balance));
 }
 
+// adjustBalance: add a delta (negative = stake deducted) with a floor of 0.
 export function adjustBalance(delta: number): void {
   const b = loadBankroll();
   b.balance = Math.max(0, b.balance + delta);
   saveBankroll(b);
 }
 
+// canTopUp: always true with the demo constants above.
 /** True if a top-up is allowed (daily, or any time when nearly bust). */
 export function canTopUp(): boolean {
   const b = loadBankroll();
@@ -80,12 +109,14 @@ export function canTopUp(): boolean {
 }
 
 /** Millis until the next daily top-up (0 if available now). */
+// Time left until the next top-up (0 in this demo).
 export function topUpCooldownLeft(): number {
   const b = loadBankroll();
   if (b.balance < BUST_THRESHOLD) return 0;
   return Math.max(0, TOPUP_COOLDOWN - (Date.now() - b.lastTopUp));
 }
 
+// topUp: add TOPUP_AMOUNT to the balance.
 export function topUp(): boolean {
   if (!canTopUp()) return false;
   const b = loadBankroll();
@@ -95,8 +126,10 @@ export function topUp(): boolean {
   return true;
 }
 
+// ---- predictions ----
 /* ------------------------------ predictions ------------------------------ */
 
+// loadPredictions: parse the saved array (empty list on SSR or bad JSON).
 export function loadPredictions(): Prediction[] {
   if (typeof window === "undefined") return [];
   try {
@@ -106,49 +139,62 @@ export function loadPredictions(): Prediction[] {
   }
 }
 
+// save: write the array and notify listeners.
 function save(predictions: Prediction[]): void {
   localStorage.setItem(KEY, JSON.stringify(predictions));
   emit();
 }
 
+// addPrediction (PLACING A BET): deduct the stake now, then prepend the prediction to the list.
 /** Place a bet: the stake is deducted from the bankroll and locked. */
 export function addPrediction(p: Prediction): void {
   adjustBalance(-p.stake);
   save([p, ...loadPredictions()]);
 }
 
+// pointsFor: payout for a correct call = stake x the odds locked in at commit time, rounded.
 /** Payout for a correct call: stake × odds (odds captured at commit time). */
 export function pointsFor(oddsAtCommit: number, stake = 100): number {
   return Math.round(stake * oddsAtCommit);
 }
 
+// isCorrect: grade ONE pick against the final result.
 function isCorrect(pick: Pick, result: MatchResult): "won" | "lost" | "void" {
   switch (pick.market) {
+    // 1X2: the pick must equal the final outcome.
     case "1x2":
       return pick.value === result.outcome ? "won" : "lost";
+    // Over/under: exactly equal to the line is a PUSH -> void (stake refunded); otherwise compare
+    // totalGoals to the line.
     case "over_under": {
       if (result.totalGoals === pick.line) return "void"; // push
       const over = result.totalGoals > pick.line;
       return (pick.value === "over") === over ? "won" : "lost";
     }
+    // next_goal is not graded after the fact -> void (refund).
     case "next_goal":
       return "void"; // settled live elsewhere; not graded post-hoc
   }
 }
 
+// settlePending: grade every pending prediction whose fixture is FINISHED, credit the bankroll
+// once, and persist.
 /**
  * Settles any pending predictions whose match is now final, crediting the
  * bankroll for wins (stake × odds) and refunding voids. The stake was already
  * deducted when the bet was placed, so a loss needs no further adjustment.
  */
 export function settlePending(fixtures: Fixture[]): { updated: Prediction[]; changed: boolean } {
+  // Index fixtures by id for O(1) lookup.
   const byId = new Map(fixtures.map((f) => [f.id, f]));
   let changed = false;
   let credit = 0;
+  // Map over saved predictions; leave anything not pending or not finished unchanged.
   const updated = loadPredictions().map((p) => {
     if (p.status !== "pending") return p;
     const f = byId.get(p.fixtureId);
     if (!f || f.status !== "finished") return p;
+    // Build the final result from the fixture's score (outcome, total goals).
     const result: MatchResult = {
       fixtureId: f.id,
       homeScore: f.homeScore,
@@ -157,6 +203,8 @@ export function settlePending(fixtures: Fixture[]): { updated: Prediction[]; cha
       totalGoals: f.homeScore + f.awayScore,
       finishedAt: f.kickoff,
     };
+    // Grade it; 'won' pays stake x odds, 'void' refunds the stake, 'lost' pays 0 (the stake was
+    // already deducted when the bet was placed).
     const outcome = isCorrect(p.pick, result);
     changed = true;
     const stake = p.stake ?? 100;
@@ -164,6 +212,7 @@ export function settlePending(fixtures: Fixture[]): { updated: Prediction[]; cha
     credit += payout;
     return { ...p, status: outcome, points: outcome === "won" ? payout : 0 };
   });
+  // Only touch storage / balance when something changed.
   if (changed) {
     if (credit > 0) adjustBalance(credit);
     save(updated);
@@ -171,6 +220,7 @@ export function settlePending(fixtures: Fixture[]): { updated: Prediction[]; cha
   return { updated, changed };
 }
 
+// Shape of the stats shown in the UI.
 export interface UserStats {
   balance: number; // spendable bankroll
   staked: number; // locked in open bets
@@ -184,14 +234,18 @@ export interface UserStats {
   netProfit: number; // balance + staked - START_BALANCE
 }
 
+// computeStats: derive everything from the prediction list + current balance.
 export function computeStats(predictions: Prediction[]): UserStats {
+  // Settled = won or lost (voids are excluded from accuracy).
   const settled = predictions.filter((p) => p.status === "won" || p.status === "lost");
   const won = settled.filter((p) => p.status === "won").length;
+  // Staked = total stake locked in pending bets.
   const staked = predictions
     .filter((p) => p.status === "pending")
     .reduce((s, p) => s + (p.stake ?? 0), 0);
   const balance = getBalance();
 
+  // Longest and current WIN STREAK over settled bets in chronological order.
   // Longest + current win streak over settled bets (chronological).
   const chron = [...settled].sort((a, b) => a.createdAt - b.createdAt);
   let best = 0;
@@ -205,6 +259,7 @@ export function computeStats(predictions: Prediction[]): UserStats {
     else break;
   }
 
+  // Return the stats object (netProfit = balance + staked - starting balance).
   return {
     balance,
     staked,

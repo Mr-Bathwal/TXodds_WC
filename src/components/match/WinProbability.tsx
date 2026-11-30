@@ -1,28 +1,46 @@
+// FILE: src/components/match/WinProbability.tsx - WIN PROBABILITY BAR derived from the live 1X2
+// ODDS
+// KEYWORDS: implied probability = 1 / decimal odds, normalisation (remove the bookmaker margin by
+// dividing by the sum), rounding fix so the three numbers add to exactly 100,
+// early return for finished matches, width-based bar with CSS transitions. The percentages move
+// whenever the polled odds change.
+// 'use client'.
 "use client";
 
+// Fixture type.
 import type { Fixture } from "@/lib/txline";
+// impliedProb(odds): converts decimal odds into a rounded percent (1 / odds x 100).
 import { impliedProb } from "@/lib/format";
 
 /**
  * Win probability — open band, no card chrome. Big numerals implied live from
  * the TxLINE 1X2 odds, over one wide gradient bar.
  */
+// The component takes the fixture (its odds update on every poll).
 export function WinProbability({ fixture }: { fixture: Fixture }) {
+  // Raw implied probabilities for home / draw / away.
   const raw = {
     home: impliedProb(fixture.odds.home),
     draw: impliedProb(fixture.odds.draw),
     away: impliedProb(fixture.odds.away),
   };
+  // Sum of the three (more than 1 because of margin). `|| 1` avoids dividing by zero.
   const total = raw.home + raw.draw + raw.away || 1;
+  // Normalise each to a percent (so they sum to ~100) and round.
   const pct = {
     home: Math.round((raw.home / total) * 100),
     draw: Math.round((raw.draw / total) * 100),
     away: 0,
   };
+  // Give the rounding remainder to AWAY so the three numbers add up to exactly 100.
   pct.away = 100 - pct.home - pct.draw;
 
+  // Finished match -> nothing to show.
   if (fixture.status === "finished") return null;
 
+  // RENDER: heading with a 'live - from TxLINE odds' dot, three big numbers (home / draw / away %)
+  // and one wide bar made of three segments whose WIDTH is each percentage (the last segment fills
+  // the rest); `transition-all duration-700` animates changes.
   return (
     <section>
       <div className="mb-6 flex items-baseline justify-between">

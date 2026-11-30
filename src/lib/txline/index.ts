@@ -1,7 +1,14 @@
+// FILE: src/lib/txline/index.ts - THE PROVIDER SWITCH (strategy / factory pattern)
+// KEYWORDS: dependency inversion via the TxLineClient interface, singleton cache, env-var feature
+// flag (TXLINE_API_TOKEN), mock-by-default for zero-config demos.
+// The offline mock provider (deterministic sample fixtures).
 import { MockTxLineClient } from "./mock";
+// The real provider (HTTP calls to TxLINE).
 import { LiveTxLineClient } from "./live";
+// The interface both implement.
 import type { TxLineClient } from "./types";
 
+// Re-export the shared types so callers import everything from '@/lib/txline'.
 export * from "./types";
 
 /**
@@ -11,16 +18,21 @@ export * from "./types";
  * on-chain World Cup subscription is activated), otherwise the mock provider so
  * the whole app runs — and demos — with zero configuration.
  */
+// Module-level singleton: one client per server process.
 let cached: TxLineClient | null = null;
 
+// getTxLineClient: lazily create and reuse the client.
 export function getTxLineClient(): TxLineClient {
   if (cached) return cached;
+  // TXLINE_API_TOKEN present -> live client, otherwise mock. The API routes never need to know
+  // which.
   const token = process.env.TXLINE_API_TOKEN;
   cached = token ? new LiveTxLineClient() : new MockTxLineClient();
   return cached;
 }
 
 /** True when running against real TxLINE data. */
+// isLive(): true when running against real TxLINE data (drives the 'LIVE' badge).
 export function isLive(): boolean {
   return Boolean(process.env.TXLINE_API_TOKEN);
 }

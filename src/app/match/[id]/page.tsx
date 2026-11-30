@@ -1,8 +1,25 @@
+// =====================================================================================
+// FILE: src/app/match/[id]/page.tsx  -  THE MATCH DETAIL PAGE (/match/<fixtureId>)
+// =====================================================================================
+// KEYWORDS: dynamic route [id] + useParams, SWR polling (useFixture, 5 s), early returns for
+// loading / not-found, composition of many presentational components,
+//           each receiving the SAME `fixture` object (single source of truth, props drilling one
+// level).
+// DATA FLOW: useFixture(id) -> GET /api/fixtures/:id every 5 s -> the live TxLINE client (or the
+// mock) -> `fixture` -> passed to every panel below.
+// LAYOUT: Row 1 = scoreboard (+ goal thread) next to the Predict panel; Row 2 = live event feed;
+// Row 3 = momentum chart + head-to-head next to stats; Row 4 = lineup pitch.
+// 'use client': uses hooks (useParams, SWR) and live polling.
 "use client";
 
+// useParams reads the [id] segment from the URL in a Client Component.
 import { useParams } from "next/navigation";
+// Link = client-side navigation without a full page reload.
 import Link from "next/link";
+// The SWR polling hook for one fixture.
 import { useFixture } from "@/lib/hooks";
+// Match-detail building blocks: status badge, on-chain verify badge, the betting panel, goal
+// thread, charts, stats, 3D lineup pitch, head-to-head, event feed, flag.
 import { StatusBadge } from "@/components/match/StatusBadge";
 import { VerifyBadge } from "@/components/match/VerifyBadge";
 import { PredictPanel } from "@/components/predict/PredictPanel";
@@ -14,21 +31,36 @@ import { LineupPitch } from "@/components/match/LineupPitch";
 import { HeadToHead } from "@/components/match/HeadToHead";
 import { LiveEventFeed } from "@/components/match/LiveEventFeed";
 import { Flag } from "@/components/match/Flag";
+// Box = the styled card wrapper; cn = class merger (imported for completeness).
 import { Box } from "@/components/ui/Box";
 import { cn } from "@/lib/utils";
 
+// Default export = the page component for /match/[id].
 export default function MatchDetail() {
+  // Typed URL params: { id: string }.
   const params = useParams<{ id: string }>();
+  // Fetch + poll this fixture every 5 s. `fixture` is undefined until the first response arrives.
   const { fixture, isLoading } = useFixture(params.id, 5000);
 
+  // Early return while loading.
   if (isLoading)
     return <p className="mx-auto max-w-5xl px-4 pt-28 text-center text-muted">Loading match…</p>;
+  // Early return when the API returned 404 (unknown id).
   if (!fixture)
     return <p className="mx-auto max-w-5xl px-4 pt-28 text-center text-muted">Match not found.</p>;
 
+  // Derived flags: show the score unless the match is only scheduled; isLive for the progress bar.
   const showScore = fixture.status !== "scheduled";
   const isLive = fixture.status === "live" || fixture.status === "halftime";
 
+  // RENDER OVERVIEW (JSX): top bar (back link + on-chain VerifyBadge when `fixture.verification`
+  // exists) -> Row 1: scoreboard card (stage, status badge, venue/weather/pitch pills from the
+  // feed, flags + score
+  // or 'vs', a live progress bar = minute / 90, the goal thread) beside the PredictPanel -> Row 2:
+  // LiveEventFeed -> Row 3: MomentumChart + HeadToHead beside StatsPanel -> Row 4: LineupPitch (3D
+  // pitch).
+  // KEYWORDS: conditional rendering with && and ternaries, Tailwind grid (lg:grid-cols-2), every
+  // child receives `fixture` as a prop.
   return (
     <div className="mx-auto w-full max-w-7xl px-5 pb-28 pt-24">
       <div className="mb-6 flex items-center justify-between">

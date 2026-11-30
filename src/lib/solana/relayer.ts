@@ -1,4 +1,18 @@
+// =====================================================================================
+// FILE: src/lib/solana/relayer.ts  -  THE "RELAYER PAYS" SERVICE THAT ANCHORS COMMITMENTS ON SOLANA
+// (server only)
+// =====================================================================================
+// KEYWORDS: Solana devnet, Memo program, relayer (fee payer), Transaction + TransactionInstruction,
+// sendTransaction, confirmTransaction ('confirmed'),
+//           graceful degradation to a SIMULATED anchor, deterministic fake signature.
+// IDEA: the user never pays gas. The server holds a funded devnet keypair (SOLANA_RELAYER_SECRET)
+// and pays to write the commitment hash into a Memo transaction.
+// HONEST NOTE: with NO secret configured - or if the RPC / funding fails - the code returns a
+// deterministic SIMULATED signature and sets `simulated: true`.
+// The UI shows that flag; a simulated anchor is NOT on-chain and proves nothing about timing.
+// `server-only`: this file holds a secret key, so importing it in client code is a build error.
 import "server-only";
+// Solana web3.js building blocks.
 import {
   Connection,
   Keypair,
@@ -6,7 +20,9 @@ import {
   Transaction,
   TransactionInstruction,
 } from "@solana/web3.js";
+// bs58 decodes the base58 secret key from the environment.
 import bs58 from "bs58";
+// fnv1a + seededRandom create the deterministic fake signature.
 import { fnv1a, seededRandom } from "@/lib/utils";
 
 /**
@@ -20,10 +36,16 @@ import { fnv1a, seededRandom } from "@/lib/utils";
  * with explorer-verifiable signatures — same code path, real proofs.
  */
 
+// The official Solana Memo program id: a program whose only job is to attach arbitrary text to a
+// transaction (the text becomes part of the on-chain record).
 const MEMO_PROGRAM_ID = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+// Cluster label (devnet by default); only used for explorer links and the result.
 const CLUSTER = (process.env.SOLANA_CLUSTER ?? "devnet") as "devnet" | "testnet" | "mainnet-beta";
+// RPC endpoint; defaults to the public devnet RPC (rate-limited, fine for a demo).
 const RPC = process.env.SOLANA_RPC ?? "https://api.devnet.solana.com";
 
+// Result handed back to the API route: the tx signature, the cluster, whether it was simulated,
+// optionally the slot.
 export interface AnchorResult {
   signature: string;
   cluster: typeof CLUSTER;
@@ -31,40 +53,60 @@ export interface AnchorResult {
   slot?: number;
 }
 
+// Load the relayer keypair from the env secret (base58). No secret -> null.
 function relayerKeypair(): Keypair | null {
   const secret = process.env.SOLANA_RELAYER_SECRET;
   if (!secret) return null;
   return Keypair.fromSecretKey(bs58.decode(secret));
 }
 
+// simulatedSignature: build a fake but stable 88-char base58-looking signature from the payload
+// (same payload -> same fake signature).
 /** Deterministic fake signature so simulated anchors look/behave real in the UI. */
 function simulatedSignature(payload: string): string {
+  // Seed from a hash of the payload.
   const seed = fnv1a(payload);
   const b58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
   let sig = "";
+  // 88 characters, each picked from the base58 alphabet using the seeded random.
   for (let i = 0; i < 88; i++) sig += b58[Math.floor(seededRandom(seed + i * 7) * b58.length)];
   return sig;
 }
 
+// anchorCommitment(payload): write the memo on-chain (or simulate).
 export async function anchorCommitment(payload: string): Promise<AnchorResult> {
+  // Is a relayer configured?
   const relayer = relayerKeypair();
+  // No -> return a simulated anchor immediately (the demo never breaks).
   if (!relayer) {
     return { signature: simulatedSignature(payload), cluster: CLUSTER, simulated: true };
   }
 
+  // Yes -> try the real thing.
   try {
+    // Connect to the RPC with 'confirmed' commitment (a good speed / safety balance).
     const connection = new Connection(RPC, "confirmed");
+    // A Memo instruction: the relayer is the only signer (pays the fee), the program is the Memo
+    // program, `data` is the payload text as UTF-8 bytes.
     const ix = new TransactionInstruction({
       keys: [{ pubkey: relayer.publicKey, isSigner: true, isWritable: false }],
       programId: MEMO_PROGRAM_ID,
       data: Buffer.from(payload, "utf8"),
     });
+    // Wrap the instruction in a transaction.
     const tx = new Transaction().add(ix);
+    // Sign with the relayer key and send. sendTransaction fills in the recent blockhash and fee
+    // payer for us.
     const signature = await connection.sendTransaction(tx, [relayer]);
+    // Get a fresh blockhash + last valid block height...
     const latest = await connection.getLatestBlockhash();
+    // ...and wait until the transaction reaches 'confirmed'.
     await connection.confirmTransaction({ signature, ...latest }, "confirmed");
+    // Success: simulated=false, with the real transaction signature.
     return { signature, cluster: CLUSTER, simulated: false };
+  // Any error (unfunded relayer, RPC down, rate limit) ...
   } catch (err) {
+    // ...must not break the user flow, so log it and degrade to a simulated anchor.
     // Never let an unfunded relayer or RPC hiccup break the commit flow —
     // degrade to a simulated anchor so the game keeps working.
     console.error("anchorCommitment: falling back to simulated anchor:", err);
@@ -72,6 +114,7 @@ export async function anchorCommitment(payload: string): Promise<AnchorResult> {
   }
 }
 
+// Build a Solana Explorer link for a transaction on the given cluster.
 export function explorerUrl(signature: string, cluster = CLUSTER): string {
   return `https://explorer.solana.com/tx/${signature}?cluster=${cluster}`;
 }

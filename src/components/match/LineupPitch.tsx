@@ -1,7 +1,25 @@
+// =====================================================================================
+// FILE: src/components/match/LineupPitch.tsx  -  THE "LINEUPS" PITCH (SVG pitch inside a CSS 3D
+// perspective tilt)
+// =====================================================================================
+// KEYWORDS: SVG (viewBox, rect / line / circle / text), CSS 3D (perspective on the parent, rotateX
+// + rotateY on the child, transform-style: preserve-3d),
+//           mouse-driven tilt via a ref (no React re-render per mouse move), useMemo, hover state,
+// coordinate mapping from formation slots to pixels.
+// NOTE: this is NOT Three.js / WebGL - the 3D effect is plain CSS applied to a flat SVG. (The React
+// Three Fiber scenes live in src/components/three/.)
+// DATA: computeLineup(fixture, side) (src/lib/lineups.ts) gives formation slots for each team; when
+// the feed has REAL lineups (fixture.live.lineup from ESPN /
+// API-Football / TxLINE) those numbers / names / photos / grid positions are overlaid on top. A
+// scheduled match shows 'Predicted lineups'.
+// 'use client': state, refs and mouse events.
 "use client";
 
+// useMemo caches the lineups; useRef points at the tilting element; useState holds the hovered
+// player.
 import { useMemo, useRef, useState } from "react";
 import type { Fixture } from "@/lib/txline";
+// computeLineup builds the 11 slots of a team; PlayerSlot is the slot type.
 import { computeLineup, type PlayerSlot } from "@/lib/lineups";
 import { Flag } from "./Flag";
 
@@ -12,9 +30,12 @@ import { Flag } from "./Flag";
  * dot and prints a readout under the pitch.
  */
 
+// SVG coordinate space: 1000 x 600 units (scaled to the container by viewBox).
 const W = 1000;
 const H = 600;
 
+// ratingTone: colour for a player rating (>=8 teal, >=7 green, >=6.4 gold, else red) using CSS
+// variables from the theme.
 function ratingTone(r: number): string {
   if (r >= 8) return "var(--sol-teal)";
   if (r >= 7) return "var(--pitch)";
@@ -22,6 +43,8 @@ function ratingTone(r: number): string {
   return "var(--danger)";
 }
 
+// A positioned dot: the player, its SVG x / y and which side it belongs to. (`p: any` because
+// player objects come from several sources.)
 interface DotPos {
   p: any;
   x: number;
@@ -29,37 +52,57 @@ interface DotPos {
   side: "home" | "away";
 }
 
+// layout(): convert each player's formation slot into SVG coordinates. Home builds from the LEFT
+// goal, away is mirrored from the RIGHT.
 /** Horizontal layout: rows advance along X from each goal; p.x spreads on Y. */
 function layout(players: any[], side: "home" | "away", rows: number): DotPos[] {
+  // Do the players carry a real grid position (row:col from API-Football)?
   const hasGrid = players.some(p => p.gridX && p.gridY);
+  // Number of rows = the highest grid row, else the formation's row count.
   const maxRow = hasGrid ? Math.max(...players.map(p => p.gridY || 1)) : rows;
 
   return players.map((p) => {
+    // Row index (grid rows start at 1).
     const row = p.gridY ? p.gridY - 1 : p.row;
+    // px = the player's position ACROSS the pitch in percent (0-100).
     let px = p.x;
+    // With a real grid, spread the players of one row evenly: slot (col - 0.5) / number-of-players-
+    // in-the-row.
     if (hasGrid && p.gridY && p.gridX) {
        const rowPlayers = players.filter(rp => rp.gridY === p.gridY);
        const cols = rowPlayers.length;
        px = ((p.gridX - 0.5) / cols) * 100;
     }
 
+    // depth 0..1 = how far from its own goal line the row is.
     const depth = (row + 0.7) / (maxRow + 0.9);
+    // x: home goes left -> centre, away is the mirror image (W - x). The formula keeps both halves
+    // inside their side with a margin.
     const x = side === "home" ? depth * (W / 2 - 60) + 40 : W - (depth * (W / 2 - 60) + 40);
+    // y: spread across the pitch height (away side flipped), with a 45-unit margin.
     const y = (side === "home" ? px : 100 - px) * ((H - 90) / 100) + 45;
     return { p, x, y, side };
   });
 }
 
+// The component receives the fixture.
 export function LineupPitch({ fixture }: { fixture: Fixture }) {
+  // Home and away lineups, recomputed only when the fixture changes.
   const home = useMemo(() => computeLineup(fixture, "home"), [fixture]);
   const away = useMemo(() => computeLineup(fixture, "away"), [fixture]);
+  // Scheduled match -> the lineups are PREDICTED formation slots.
   const predicted = fixture.status === "scheduled";
+  // The player currently hovered (drives the enlarged dot + readout).
   const [hover, setHover] = useState<DotPos | null>(null);
+  // Ref to the tilting div so mouse moves update its transform directly (no re-render).
   const tiltRef = useRef<HTMLDivElement>(null);
 
+  // Use the REAL lineup from the feed when the match has started.
   // Real lineups (shirt numbers) from TxLINE take over the formation slots; preserve
   // predicted names as context since TxLINE doesn't include full player data.
   const realLU = predicted ? undefined : fixture.live?.lineup;
+  // overlay(): copy shirt number / name / photo / grid position from the real lineup onto the
+  // formation slots, index by index.
   const overlay = (players: PlayerSlot[], real?: any[]) =>
     real && real.length
       ? players.map((p, i) => {
@@ -67,14 +110,18 @@ export function LineupPitch({ fixture }: { fixture: Fixture }) {
           return r ? { ...p, number: r.number, name: r.name ?? p.name, photo: r.photo, gridX: r.gridX, gridY: r.gridY } : p;
         })
       : players;
+  // Final player lists for each side.
   const homePlayers = overlay(home.players, realLU?.home);
   const awayPlayers = overlay(away.players, realLU?.away);
 
+  // All dots to draw: home + away positions.
   const dots = [
     ...layout(homePlayers, "home", home.rows),
     ...layout(awayPlayers, "away", away.rows),
   ];
 
+  // Mouse move over the stage: compute the cursor position relative to the box (-0.5..0.5) and
+  // write a CSS transform directly: rotateX 22 degrees +/- a bit, rotateY +/- a bit.
   function onMove(e: React.MouseEvent) {
     const el = tiltRef.current;
     if (!el) return;
@@ -83,11 +130,23 @@ export function LineupPitch({ fixture }: { fixture: Fixture }) {
     const py = (e.clientY - r.top) / r.height - 0.5;
     el.style.transform = `rotateX(${22 - py * 8}deg) rotateY(${px * 6}deg)`;
   }
+  // Mouse leave: reset to the resting tilt and clear the hover.
   function onLeave() {
     if (tiltRef.current) tiltRef.current.style.transform = "rotateX(22deg) rotateY(0deg)";
     setHover(null);
   }
 
+  // RENDER OVERVIEW (JSX): header row (home flag + name + formation | 'Lineups' / 'Predicted
+  // lineups' with a 'real - source' badge | away) -> the 3D STAGE:
+  //   outer div: `perspective: 1500px` (gives depth) and mouse handlers; inner div (ref):
+  // `rotateX(22deg)` + `transform-style: preserve-3d` + a CSS transition for smooth tilt ->
+  //   <svg viewBox> containing: a grass gradient + spotlight, 12 alternating 'mowing' stripes, the
+  // pitch lines (outline, halfway line, centre circle, two penalty boxes), and then one <g> per
+  // player
+  //   (a circle with the shirt number, the name below, a dashed gold ring for the star player, a
+  // rating pill, and the player's photo on hover). Finally a hover readout line under the pitch.
+  //   KEYWORDS: SVG <defs> gradients, .map with a stable key (side + name), conditional SVG
+  // elements with &&.
   return (
     <section>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

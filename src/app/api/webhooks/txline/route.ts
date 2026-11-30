@@ -1,5 +1,20 @@
+// =====================================================================================
+// FILE: src/app/api/webhooks/txline/route.ts  -  POST /api/webhooks/txline : "PUNDIT" TELEGRAM
+// ALERTS
+// =====================================================================================
+// KEYWORDS: webhook receiver, template-based commentary (NO AI/LLM), Telegram Bot API sendMessage,
+// optional env credentials, graceful no-op without them.
+// FLOW: an event ({ event, team, minute }) arrives -> pick a random canned template -> add a
+// market-context line -> if Telegram env vars exist, POST to the Telegram
+// Bot API; otherwise just log it and return success.
+// HONEST NOTES: the commentary is random picks from fixed text arrays (the code comments say
+// 'free', 'no OpenAI'); the endpoint does not authenticate the caller (no shared
+// secret / signature check), so anyone who knows the URL could trigger messages; Markdown special
+// characters in `team` are not escaped.
+// NextResponse for JSON replies.
 import { NextResponse } from "next/server";
 
+// Canned commentary. {team} is a placeholder replaced below.
 // 100% FREE Pundit Templates (No OpenAI API needed!)
 const GOAL_TEMPLATES = [
   "GOAL for {team}! Absolute screamer. Defending was non-existent, my nan could have stopped that. Market goes wild!",
@@ -18,18 +33,25 @@ const GENERAL_TEMPLATES = [
   "The market is moving! Heavy volume coming in on {team}."
 ];
 
+// Pick one random item from an array.
 function getRandom(arr: string[]) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+// POST handler.
 export async function POST(req: Request) {
+  // Everything is inside try/catch so a bad request returns a JSON error instead of crashing.
   try {
+    // Parse the JSON payload.
     const body = await req.json();
     
+    // Expected payload shape (example): { event: 'goal', team: 'France', minute: 90, ... }.
     // Example TxLINE Webhook Payload:
     // { event: "goal", team: "France", minute: 90, odds_home: 1.1, odds_away: 8.5 }
     const { event, team, minute } = body;
 
+    // Build the message by event type: goal, red_card, or a general alert; `team || 'them'` handles
+    // a missing team name.
     let message = "";
     if (event === "goal") {
       message = `⚽ **${minute}'** - ` + getRandom(GOAL_TEMPLATES).replace(/{team}/g, team || "them");
@@ -39,19 +61,24 @@ export async function POST(req: Request) {
       message = `⚡ **${minute || 'LIVE'}'** - ` + getRandom(GENERAL_TEMPLATES).replace(/{team}/g, team || "them");
     }
 
+    // Append a market-context line.
     // Add market context
     message += `\n\n📊 *TxLINE Odds Update:* Check the dashboard for real-time market shifts!`;
 
+    // Telegram credentials come from env vars (never hard-coded).
     // 100% FREE Telegram Bot API (No subscriptions needed)
     const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
     const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
+    // No credentials -> log the message and return success (so the endpoint works in demos).
     if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
       console.log("Webhook received, but Telegram credentials are not configured.");
       console.log("Message generated:", message);
       return NextResponse.json({ success: true, message: "Webhook logged (Telegram not configured)" });
     }
 
+    // Send to Telegram: POST https://api.telegram.org/bot<TOKEN>/sendMessage with chat id, text and
+    // Markdown parse mode.
     // Send the message to Telegram
     const tgUrl = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
     const res = await fetch(tgUrl, {
@@ -64,14 +91,17 @@ export async function POST(req: Request) {
       }),
     });
 
+    // Telegram returned an error -> throw so the catch block reports it.
     if (!res.ok) {
       const errorText = await res.text();
       console.error("Telegram API Error:", errorText);
       throw new Error(`Failed to send to Telegram: ${errorText}`);
     }
 
+    // Success response.
     return NextResponse.json({ success: true, message: "Pundit message sent!" });
 
+  // Catch-all: log and return 500 with the message.
   } catch (error: any) {
     console.error("Webhook Error:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
