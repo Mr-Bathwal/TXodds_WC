@@ -2,6 +2,11 @@
 // KEYWORDS: dependency inversion via the TxLineClient interface, singleton cache, env-var feature
 // flag (TXLINE_API_TOKEN), mock-by-default for zero-config demos.
 // The offline mock provider (deterministic sample fixtures).
+// CROSS-Q (brief): WHY a factory + env switch?  A: API routes stay provider-agnostic; setting
+// TXLINE_API_TOKEN flips the whole app from mock to live without code changes, and with no token it
+// still runs (demo mode). WHY a module-level singleton?  A: the live client keeps a cached guest
+// token and caches, which must be reused across requests. HONEST NOTE: isLive() only checks that
+// the env var exists, not that the TxLINE API is reachable or the token is valid.
 import { MockTxLineClient } from "./mock";
 // The real provider (HTTP calls to TxLINE).
 import { LiveTxLineClient } from "./live";
@@ -19,6 +24,8 @@ export * from "./types";
  * the whole app runs — and demos — with zero configuration.
  */
 // Module-level singleton: one client per server process.
+// Why `let cached`: created lazily on first use, then reused for the life of the server process
+// (one per process, not shared across serverless instances).
 let cached: TxLineClient | null = null;
 
 // getTxLineClient: lazily create and reuse the client.
@@ -26,6 +33,7 @@ export function getTxLineClient(): TxLineClient {
   if (cached) return cached;
   // TXLINE_API_TOKEN present -> live client, otherwise mock. The API routes never need to know
   // which.
+  // Reading process.env is safe here: this module is only used from server code (API routes).
   const token = process.env.TXLINE_API_TOKEN;
   cached = token ? new LiveTxLineClient() : new MockTxLineClient();
   return cached;

@@ -6,6 +6,11 @@
 // KEYWORDS: seeded pseudo-random (FNV-1a + sin), deterministic mock data, sorting with tie-break,
 // merging the user into the field.
 // 'use client'.
+// CROSS-Q (brief): WHY a seeded fake field?  A: there is no backend to aggregate real players, and
+// a board of one looks empty; seeding from the handle gives the SAME 20 rivals on every load (no
+// flicker, no hydration mismatch). WHY sort by points then accuracy?  A: a deterministic tie-break
+// so equal scores don't reshuffle between renders. WHY merge the user into the same array?  A: one
+// sort gives a consistent rank for everybody, including you.
 "use client";
 
 // Deterministic helpers: fnv1a (string -> number) and seededRandom (number -> [0,1)).
@@ -21,7 +26,7 @@ export interface LeaderRow {
   isUser?: boolean;
 }
 
-// The doc comment below explains it: a seeded demo field merged with the user's real score.
+// The comment above explains it: a seeded demo field merged with the user's real score.
 /**
  * Demo competitive field. In a full build these come from the settlement
  * backend aggregating every anchored prediction; for the hackathon demo we seed
@@ -43,6 +48,8 @@ function seededField(): Omit<LeaderRow, "rank">[] {
     const seed = fnv1a(name);
     // Bankroll balances — a believable field around/above the 10k starting stack.
     // Points 6,000-32,000 (a field around the 10k starting bankroll).
+    // Points range 6,000-32,000 (around the 10,000 starting bankroll); accuracy 40-85%; streak 0-5
+    // - all derived from the handle's hash.
     const points = 6_000 + Math.floor(seededRandom(seed) * 26_000);
     // Accuracy 40-85%.
     const accuracy = 0.4 + seededRandom(seed + 11) * 0.45;
@@ -61,6 +68,7 @@ export function buildLeaderboard(user: {
 }): LeaderRow[] {
   const field = seededField();
   // Append the user's row (isUser: true).
+  // Concatenate the field and the real user row, then sort with a tie-break.
   const rows = [...field, { ...user, isUser: true }];
   // Sort by points descending; tie-break on accuracy.
   rows.sort((a, b) => b.points - a.points || b.accuracy - a.accuracy);

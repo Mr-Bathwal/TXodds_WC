@@ -11,6 +11,15 @@
 // a fixture shows 'finished'; 'next_goal' bets are VOIDED (refunded),
 // not graded.
 // 'use client': localStorage and window events.
+// CROSS-Q (brief): WHY localStorage?  A: no backend or accounts in this app; the file keeps a play-
+// money bankroll plus the list of picks in the browser. HONEST NOTE: that makes balances/results
+// editable by the user - the on-chain anchor only proves WHEN a pick was committed, not that the
+// bankroll is honest. WHY versioned keys (.v1)?  A: a future shape change can use .v2 without
+// crashing on old data. WHY a window event after every write?  A: lets every usePredictions()
+// instance refresh without a Context provider. WHY payout = stake x odds?  A: standard decimal-odds
+// maths; the stake is deducted at placement, so a win nets (odds - 1) x stake, a loss needs no
+// further change. WHY push -> void?  A: over/under exactly on the line is a push in betting: stake
+// refunded.
 "use client";
 
 // Types only (no runtime import): the Pick union and the Fixture / MatchResult shapes.
@@ -43,6 +52,7 @@ export interface Prediction {
 }
 
 // localStorage keys (versioned).
+// Storage keys (suffix v1 = schema version).
 const KEY = "matchpulse.predictions.v1";
 const BAL_KEY = "matchpulse.bankroll.v1";
 
@@ -53,6 +63,8 @@ export const MIN_STAKE = 10;
 export const TOPUP_AMOUNT = 100_000; // Increased for demo
 // Demo settings: cooldown removed and the 'bust' threshold set to Infinity so top-up is always
 // allowed.
+// Demo knobs: with cooldown 0 and BUST_THRESHOLD = Infinity, `canTopUp()` is ALWAYS true - the
+// bankroll can be refilled at any time (HONEST NOTE: not a real economy).
 const TOPUP_COOLDOWN = 0; // Removed cooldown for demo
 const BUST_THRESHOLD = Infinity; // Always allow top up
 
@@ -72,8 +84,10 @@ function emit() {
 
 // loadBankroll: read { balance, lastTopUp } safely - SSR (no window), missing or corrupt JSON all
 // fall back to the starting balance.
+// SSR guard: `window` doesn't exist on the server, so return the default.
 function loadBankroll(): Bankroll {
   if (typeof window === "undefined") return { balance: START_BALANCE, lastTopUp: 0 };
+  // try/catch: corrupt JSON in storage must not crash the UI.
   try {
     const raw = localStorage.getItem(BAL_KEY);
     if (!raw) return { balance: START_BALANCE, lastTopUp: 0 };
@@ -84,6 +98,7 @@ function loadBankroll(): Bankroll {
 }
 
 // Save and notify listeners.
+// Every write is followed by emit() so open components refresh.
 function saveBankroll(b: Bankroll): void {
   localStorage.setItem(BAL_KEY, JSON.stringify(b));
   emit();
@@ -97,6 +112,7 @@ export function getBalance(): number {
 // adjustBalance: add a delta (negative = stake deducted) with a floor of 0.
 export function adjustBalance(delta: number): void {
   const b = loadBankroll();
+  // Math.max(0, ...) = the balance can never go negative.
   b.balance = Math.max(0, b.balance + delta);
   saveBankroll(b);
 }
@@ -147,6 +163,7 @@ function save(predictions: Prediction[]): void {
 
 // addPrediction (PLACING A BET): deduct the stake now, then prepend the prediction to the list.
 /** Place a bet: the stake is deducted from the bankroll and locked. */
+// Order matters: deduct the stake first, then prepend the new prediction (newest first).
 export function addPrediction(p: Prediction): void {
   adjustBalance(-p.stake);
   save([p, ...loadPredictions()]);
@@ -159,6 +176,7 @@ export function pointsFor(oddsAtCommit: number, stake = 100): number {
 }
 
 // isCorrect: grade ONE pick against the final result.
+// Switch on the market type; TypeScript checks the switch is exhaustive (no default needed).
 function isCorrect(pick: Pick, result: MatchResult): "won" | "lost" | "void" {
   switch (pick.market) {
     // 1X2: the pick must equal the final outcome.
@@ -172,6 +190,8 @@ function isCorrect(pick: Pick, result: MatchResult): "won" | "lost" | "void" {
       return (pick.value === "over") === over ? "won" : "lost";
     }
     // next_goal is not graded after the fact -> void (refund).
+    // HONEST NOTE: next_goal picks are never graded after the fact; they always settle as 'void'
+    // (refund) in this client code.
     case "next_goal":
       return "void"; // settled live elsewhere; not graded post-hoc
   }
@@ -186,13 +206,16 @@ function isCorrect(pick: Pick, result: MatchResult): "won" | "lost" | "void" {
  */
 export function settlePending(fixtures: Fixture[]): { updated: Prediction[]; changed: boolean } {
   // Index fixtures by id for O(1) lookup.
+  // Map for O(1) lookup instead of searching the array for every prediction.
   const byId = new Map(fixtures.map((f) => [f.id, f]));
   let changed = false;
   let credit = 0;
   // Map over saved predictions; leave anything not pending or not finished unchanged.
   const updated = loadPredictions().map((p) => {
+    // Only pending predictions are graded; a settled prediction is never credited twice.
     if (p.status !== "pending") return p;
     const f = byId.get(p.fixtureId);
+    // Wait until the fixture is 'finished' (live data keeps changing).
     if (!f || f.status !== "finished") return p;
     // Build the final result from the fixture's score (outcome, total goals).
     const result: MatchResult = {
@@ -207,12 +230,15 @@ export function settlePending(fixtures: Fixture[]): { updated: Prediction[]; cha
     // already deducted when the bet was placed).
     const outcome = isCorrect(p.pick, result);
     changed = true;
+    // `p.stake ?? 100`: old records saved before stakes existed default to 100.
     const stake = p.stake ?? 100;
     const payout = outcome === "won" ? pointsFor(p.oddsAtCommit, stake) : outcome === "void" ? stake : 0;
     credit += payout;
+    // Return a NEW object (immutable update) with the final status and points.
     return { ...p, status: outcome, points: outcome === "won" ? payout : 0 };
   });
   // Only touch storage / balance when something changed.
+  // Only write storage / balance when something changed (avoids needless events).
   if (changed) {
     if (credit > 0) adjustBalance(credit);
     save(updated);
@@ -237,6 +263,7 @@ export interface UserStats {
 // computeStats: derive everything from the prediction list + current balance.
 export function computeStats(predictions: Prediction[]): UserStats {
   // Settled = won or lost (voids are excluded from accuracy).
+  // Accuracy = won / (won + lost); voids and pending are excluded.
   const settled = predictions.filter((p) => p.status === "won" || p.status === "lost");
   const won = settled.filter((p) => p.status === "won").length;
   // Staked = total stake locked in pending bets.
@@ -250,10 +277,12 @@ export function computeStats(predictions: Prediction[]): UserStats {
   const chron = [...settled].sort((a, b) => a.createdAt - b.createdAt);
   let best = 0;
   let run = 0;
+  // Best streak = longest run of consecutive wins in time order (a loss resets `run`).
   for (const p of chron) {
     if (p.status === "won") { run++; best = Math.max(best, run); } else run = 0;
   }
   let current = 0;
+  // Current streak = wins counted back from the most recent settled bet until the first loss.
   for (let i = chron.length - 1; i >= 0; i--) {
     if (chron[i].status === "won") current++;
     else break;

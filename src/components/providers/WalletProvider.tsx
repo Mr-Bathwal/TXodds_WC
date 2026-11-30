@@ -4,6 +4,12 @@
 // NEXT_PUBLIC_ env var (exposed to the browser). It is optional UX: linking a wallet is an upgrade;
 // the app also has the in-browser identity.
 // 'use client': wallet adapters use browser APIs.
+// CROSS-Q (brief): WHY devnet by default?  A: play-money; no real funds are at risk. WHY
+// NEXT_PUBLIC_SOLANA_RPC?  A: this code runs in the browser, and only env vars with the
+// NEXT_PUBLIC_ prefix are inlined into the client bundle - so NEVER put a private RPC key in it, it
+// would be public. WHY useMemo for adapters?  A: new adapter objects each render would reset
+// connection state. WHY autoConnect?  A: silently reconnect a wallet the user already approved.
+// NOTE: the adapter list is explicit (Phantom, Solflare).
 "use client";
 
 // useMemo keeps the adapter instances stable across renders.
@@ -42,8 +48,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // Provider nesting order: connection -> wallets (autoConnect reconnects a previously approved
   // wallet) -> modal -> the app.
   return (
+    // Outermost: the RPC connection (endpoint chosen above).
     <ConnectionProvider endpoint={endpoint}>
+      {/* Wallet context: the list of supported wallets + autoConnect. */}
       <SolanaWalletProvider wallets={wallets} autoConnect>
+        {/* Modal provider: the 'select wallet' dialog used by WalletMultiButton; children = */}
+        {/* the whole app. */}
         <WalletModalProvider>{children}</WalletModalProvider>
       </SolanaWalletProvider>
     </ConnectionProvider>

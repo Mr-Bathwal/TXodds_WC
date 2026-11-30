@@ -144,6 +144,8 @@ interface RawFixture {
   FixtureId: number;
   Competition: string;
   StartTime: number;
+  // Raw fixture fields from TxLINE: the two participants (names + ids). TxLINE says 'participant
+  // 1/2', NOT home/away - Participant1IsHome tells which one is the home side.
   Participant1: string;
   Participant2: string;
   Participant1Id: number;
@@ -157,6 +159,7 @@ interface RawOdds {
   Ts: number;
   InRunning?: boolean;
   Pct?: string[];
+  // SuperOddsType: which market/odds type this snapshot is.
   SuperOddsType?: string;
 }
 
@@ -165,6 +168,7 @@ interface PartTotals {
   Goals?: number;
   Corners?: number;
   YellowCards?: number;
+  // RedCards counter.
   RedCards?: number;
 }
 // Score per participant by period (first half, half-time, second half) and the running Total.
@@ -172,6 +176,7 @@ interface PartTotals {
 interface PartScore {
   H1?: PartTotals;
   HT?: PartTotals;
+  // H2 = second-half counters; Total = running totals for the whole match.
   H2?: PartTotals;
   Total?: PartTotals;
 }
@@ -186,9 +191,13 @@ interface RawScore {
   Ts: number;
   Action?: string;
   Participant?: number; // 1 or 2
+  // Clock: is the match clock running + elapsed seconds (used to derive the displayed minute).
   Clock?: { Running: boolean; Seconds: number };
+  // Score object per participant (totals and half breakdown).
   Score?: { Participant1?: PartScore; Participant2?: PartScore };
+  // Data: free-form payload for the action (e.g. Outcome of a shot, FreeKickType).
   Data?: Record<string, unknown>;
+  // Lineups: sent on the first event that carries them.
   Lineups?: RawTeamLineup[];
 }
 
@@ -198,7 +207,11 @@ interface RawValidation {
   summary?: {
     updateSubTreeRoot?: number[];
     updateStats?: { maxTimestamp?: number };
+  // summary: the sub-tree root this data was published under, plus update statistics such as
+  // maxTimestamp (the newest timestamp covered).
   };
+  // Merkle proofs (arrays of hash nodes). The length of the main proof is the 'proof depth' shown
+  // in the verify badge.
   mainTreeProof?: unknown[];
   subTreeProof?: unknown[];
 }
@@ -252,7 +265,10 @@ function mapOddsHistory(raw: RawOdds[] | null): { t: number; home: number; draw:
       return {
         t: o.Ts,
         home: +((p[0] / total) * 100).toFixed(1),
+        // Percentages are normalised by their sum (p[i] / total * 100, 1 decimal; the leading +
+        // converts the toFixed string back to a number)...
         draw: +((p[1] / total) * 100).toFixed(1),
+        // ...so home + draw + away is ~100 (TxLINE's Pct values are already de-margined).
         away: +((p[2] / total) * 100).toFixed(1),
       };
     })
@@ -280,6 +296,9 @@ function mapLiveStats(scores: RawScore[] | null): { p1: PartTotals; p2: PartTota
     let m = 0;
     for (const s of scores ?? []) {
       const t = part === 1 ? s.Score?.Participant1?.Total : s.Score?.Participant2?.Total;
+      // Keep the MAXIMUM seen for this counter. WHY max and not 'last value'?  A: counters (goals,
+      // corners, cards) never go down; events can arrive duplicated or out of order, so the max is
+      // the robust answer.
       const v = t ? pick(t) : undefined;
       if (typeof v === "number" && v > m) m = v;
     }
@@ -290,6 +309,7 @@ function mapLiveStats(scores: RawScore[] | null): { p1: PartTotals; p2: PartTota
     Goals: maxOf(part, (t) => t.Goals),
     Corners: maxOf(part, (t) => t.Corners),
     YellowCards: maxOf(part, (t) => t.YellowCards),
+    // Same max rule for the red-card counter.
     RedCards: maxOf(part, (t) => t.RedCards),
   });
   // Participant 1 and participant 2.
@@ -385,6 +405,8 @@ function resolveMinutes(sorted: RawScore[]): number[] {
 function finalGoals(list: RawScore[], part: 1 | 2): number | undefined {
   for (let i = list.length - 1; i >= 0; i--) {
     const g = part === 1 ? list[i].Score?.Participant1?.Total?.Goals : list[i].Score?.Participant2?.Total?.Goals;
+    // Walk from the newest event to the oldest and return the first numeric goal total = the latest
+    // known score.
     if (typeof g === "number") return g;
   }
   return undefined;
@@ -405,6 +427,7 @@ function finalGoals(list: RawScore[], part: 1 | 2): number | undefined {
  * authoritative final score so the timeline count always matches the scoreboard.
  * Teams here are Participant1=home; `buildFixture` flips to real home/away.
  */
+// mapScore: input = raw score events; output = goals of participant 1 and 2 plus a goal timeline.
 function mapScore(scores: RawScore[] | null): { p1: number; p2: number; events: MatchEvent[] } {
   // Copy + sort by timestamp (never mutate the input).
   const list = [...(scores ?? [])].sort((a, b) => (a.Ts ?? 0) - (b.Ts ?? 0));
@@ -421,6 +444,7 @@ function mapScore(scores: RawScore[] | null): { p1: number; p2: number; events: 
     const minute = minutes[i];
     if (minute > 0) lastMinute = minute;
     const g1 = s.Score?.Participant1?.Total?.Goals;
+    // Goal total of participant 2 in this event.
     const g2 = s.Score?.Participant2?.Total?.Goals;
     // New higher total for participant 1? Then emit one 'goal' event per new goal (team: home)...
     if (typeof g1 === "number" && g1 > p1) {
@@ -455,11 +479,14 @@ function mapScore(scores: RawScore[] | null): { p1: number; p2: number; events: 
       for (let i = events.length - 1; i >= 0 && remove > 0; i--) {
         if (events[i].type === "goal" && events[i].team === team) {
           events.splice(i, 1);
+          // Remove goals from the END of the timeline (the most recent ones) until the count
+          // matches the authoritative total; `remove--` counts what is left to remove.
           remove--;
         }
       }
     }
     return target;
+  // Return the reconciled goal count.
   };
   // Apply to home (participant 1) and away (participant 2).
   p1 = reconcile("home", finalGoals(list, 1), p1);
@@ -476,8 +503,11 @@ function mapScore(scores: RawScore[] | null): { p1: number; p2: number; events: 
 function mapLiveDetail(
   scores: RawScore[] | null,
   p1Home: boolean,
+  // mapLiveStats(scores, p1Home, proofDepth) -> LiveDetail built from the raw TxLINE action stream
+  // (shots, corners, cards, possession proxy, lineups).
   proofDepth: number | undefined,
 ): import("./types").LiveDetail | undefined {
+  // No events at all -> nothing to show.
   if (!scores || scores.length === 0) return undefined;
 
   // sideOf: TxLINE says 'participant 1 or 2'; our UI wants 'home' or 'away'. p1Home tells which
@@ -492,6 +522,8 @@ function mapLiveDetail(
     goal: "goal",
     shot: "shot",
     corner: "corner",
+    // ACTION_KIND: raw TxLINE action name -> the FeedKind the UI draws (icon + label). Unlisted
+    // actions (like possession) never become feed rows.
     yellow_card: "yellow",
     red_card: "red",
     substitution: "sub",
@@ -516,6 +548,7 @@ function mapLiveDetail(
   let shotHome = 0,
     shotAway = 0,
     onTHome = 0,
+    // Running counters: on-target shots, free kicks, red cards (per side).
     onTAway = 0,
     fkHome = 0,
     fkAway = 0,
@@ -549,6 +582,7 @@ function mapLiveDetail(
     const s = sortedScores[i];
     const rawAct = s.Action ?? "";
     const act = rawAct.toLowerCase();
+    // Which side did this event happen to, and at which minute (precomputed array `minutes`)?
     const side = sideOf(s.Participant);
     const min = minutes[i];
 
@@ -558,9 +592,11 @@ function mapLiveDetail(
       if (side === "home") posHomeN++;
       else if (side === "away") posAwayN++;
       if (isDanger(act)) {
+        // A 'danger' possession event also counts toward that side's danger share.
         if (side === "home") dangerHomeN++;
         else if (side === "away") dangerAwayN++;
       }
+      // Possession events only feed counters, not the feed -> skip to the next event.
       continue;
     }
     // Shot -> count it for the side, count it on-target if the outcome says so, and add a feed row.
@@ -568,7 +604,9 @@ function mapLiveDetail(
       const outcome = (s.Data?.Outcome as string) ?? "";
       const onT = onTargetOutcomes.has(outcome);
       if (side === "home") { shotHome++; if (onT) onTHome++; }
+      // Away shot (and on-target) count.
       else if (side === "away") { shotAway++; if (onT) onTAway++; }
+      // Add a feed row for the shot with its outcome text (Goal / Saved / Off target...).
       events.push({ minute: min, kind: "shot", team: side, detail: outcome });
       continue;
     }
@@ -576,6 +614,7 @@ function mapLiveDetail(
     if (act === "free_kick") {
       if (side === "home") fkHome++;
       else if (side === "away") fkAway++;
+      // Free kicks are only counted, no feed row.
       continue;
     }
     // Red card -> count it, and it ALSO falls through to become a feed row below.
@@ -588,6 +627,7 @@ function mapLiveDetail(
       subs.push({
         minute: min,
         team: side ?? "home",
+        // Player ids coming on / going off (kept for the subs list).
         inId: Number(s.Data?.PlayerInId ?? 0),
         outId: Number(s.Data?.PlayerOutId ?? 0),
       });
@@ -607,6 +647,8 @@ function mapLiveDetail(
         act === "free_kick"
           ? (s.Data?.FreeKickType as string)
           : act === "injury"
+            // Feed detail text: free-kick type, injury outcome, or other action-specific text; the
+            // kick-off row is always placed at minute 0.
             ? (s.Data?.Outcome as string)
             : undefined;
       events.push({ minute: kind === "kickoff" ? 0 : min, kind, team: side, detail });
@@ -619,6 +661,7 @@ function mapLiveDetail(
   const maxTotal = (part: 1 | 2, pick: (t: PartTotals) => number | undefined) => {
     let m = 0;
     for (const s of sortedScores) {
+      // maxTotal: per-participant max of a cumulative counter (same idea as maxOf above).
       const t = part === 1 ? s.Score?.Participant1?.Total : s.Score?.Participant2?.Total;
       const v = t ? pick(t) : undefined;
       if (typeof v === "number" && v > m) m = v;
@@ -659,8 +702,12 @@ function mapLiveDetail(
   const dangerTotalN = dangerHomeN + dangerAwayN;
   let dangerHome: number;
   if (dangerTotalN >= 4 && dangerHomeN > 0 && dangerAwayN > 0) {
+    // Danger share: if there are enough danger events on both sides use their ratio (kept between
+    // 5% and 95%)...
     dangerHome = clamp((dangerHomeN / dangerTotalN) * 100, 5, 95);
   } else {
+    // ...otherwise estimate it from shots on target + goals (+0.3 smoothing so 0/0 is fine), kept
+    // between 20% and 80%.
     const h = onTHome + homeGoals + 0.3;
     const a = onTAway + awayGoals + 0.3;
     dangerHome = clamp((h / (h + a)) * 100, 20, 80);
@@ -677,6 +724,7 @@ function mapLiveDetail(
       (t.lineups ?? [])
         .filter((p) => p.starter)
         .map((p) => ({ number: Number(p.rosterNumber ?? 0), positionId: p.positionId ?? 0, starter: true }));
+    // Starters of each team's lineup (shirt numbers + position ids).
     const l1 = toPlayers(firstLuEvent.Lineups[0]);
     const l2 = toPlayers(firstLuEvent.Lineups[1]);
     // Orient the two lineups to home/away using p1Home.
@@ -690,6 +738,8 @@ function mapLiveDetail(
   const metaVal = (a: string, key: string) => {
     const e = sortedScores.find((s) => s.Action === a);
     const v = e?.Data?.[key];
+    // metaVal: weather / pitch / venue text from the matching action's Data (arrays joined with ',
+    // ').
     return Array.isArray(v) ? v.join(", ") : (v as string | undefined);
   };
 
@@ -699,6 +749,8 @@ function mapLiveDetail(
     events: events.sort((a, b) => a.minute - b.minute),
     possession: { home: possessionHome, away: possessionAway },
     danger: { home: dangerHome, away: 100 - dangerHome },
+    // Assembled LiveDetail: shots, free kicks, subs, red cards, lineup, meta (weather/pitch/venue),
+    // proof depth, source 'txline'.
     shots: { home: shotHome, away: shotAway, onTargetHome: onTHome, onTargetAway: onTAway },
     freeKicks: { home: fkHome, away: fkAway },
     subs,
@@ -719,8 +771,12 @@ const verifCache = new Map<string, { at: number; v: Fixture["verification"]; dep
 
 async function fetchVerification(
   fixtureId: number,
+// fetchVerification(fixtureId): ask TxLINE for the on-chain validation of this match's data (Merkle
+// root + proof).
 ): Promise<{ v: Fixture["verification"]; depth?: number }> {
+  // Cache key: the fixture id as a string.
   const key = String(fixtureId);
+  // Look in the in-memory cache first (5-minute TTL).
   const cached = verifCache.get(key);
   // Fresh cache hit -> return immediately.
   if (cached && Date.now() - cached.at < 5 * 60_000) return { v: cached.v, depth: cached.depth };
@@ -750,6 +806,7 @@ async function fetchVerification(
       proofDepth: depth,
     };
     verifCache.set(key, { at: Date.now(), v, depth });
+    // Return the verification object and the proof depth.
     return { v, depth };
   // Any failure -> no verification badge rather than breaking the page.
   } catch {
@@ -793,9 +850,12 @@ function mergeScoreHistory(fixtureId: number, incoming: RawScore[] | null): RawS
   if (!store) {
     store = new Map();
     scoreHistory.set(key, store);
+  // Created the per-fixture map of events on first use.
   }
   // For every incoming event build a UNIQUE KEY: timestamp | action | participant, so the same
   // event seen in two polls is stored once (de-duplication).
+  // scoreHistory accumulates events ACROSS polls, because each snapshot may only contain a recent
+  // window.
   for (const s of incoming ?? []) {
     const k = `${s.Ts}|${s.Action ?? ""}|${s.Participant ?? ""}`;
     const prev = store.get(k);
@@ -803,17 +863,22 @@ function mergeScoreHistory(fixtureId: number, incoming: RawScore[] | null): RawS
     // that the old one lacked.
     // Keep the richest copy — a later poll may fill in Score/Clock/Data.
     if (!prev || (!prev.Score && s.Score) || (!prev.Clock && s.Clock) || (!prev.Data && s.Data)) {
+      // Store the event if it is new, or replace the stored copy when this copy is richer (it
+      // carries Score/Clock/Data that the stored one lacked).
       store.set(k, s);
     }
   }
   // Bound memory: above 4000 events keep only the most recent 3000.
+  // Memory bound: a very long match log is trimmed to its newest 3000 events when it passes 4000.
   // Bound memory: keep the most recent events if a fixture's log grows huge.
   if (store.size > 4000) {
     const trimmed = [...store.entries()].sort((a, b) => (a[1].Ts ?? 0) - (b[1].Ts ?? 0)).slice(-3000);
     store = new Map(trimmed);
+    // Save the trimmed map back.
     scoreHistory.set(key, store);
   }
   // Return all events as an array.
+  // Return all stored events as an array.
   return [...store.values()];
 }
 
@@ -849,11 +914,13 @@ function realGoalSplit(scores: RawScore[], part: 1 | 2): HalfSplit {
     let m = 0;
     for (const s of scores) {
       const ps = part === 1 ? s.Score?.Participant1 : s.Score?.Participant2;
+      // Per-field max of the goals for a period ('H1' / 'H2' / 'Total').
       const v = ps?.[period]?.Goals;
       if (typeof v === "number" && v > m) m = v;
     }
     return m;
   };
+  // First-half goals.
   const h1Goals = g("H1");
   // Total is the larger of the reported total and H1 + H2.
   const totalGoals = Math.max(g("Total"), h1Goals + g("H2"));
@@ -888,6 +955,8 @@ function spreadMinutes(count: number, from: number, to: number, seed: number): n
  * while staying tied to the real score. Fallback only — used when neither ESPN
  * nor API-Football can resolve the game (e.g. an out-of-window friendly).
  */
+// synthMatchStats: INVENTED statistics (possession, shots, on target, free kicks) that look
+// consistent with the score - only used when no real source exists.
 function synthMatchStats(seed: number, homeGoals: number, awayGoals: number) {
   // clamp(): force into [lo, hi] and round.
   const clamp = (n: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, n)));
@@ -925,6 +994,7 @@ const afNorm = (s: string) => (s ?? "").toLowerCase().replace(/[^a-z]/g, "");
 function statNum(v: unknown): number {
   if (v == null) return 0;
   if (typeof v === "number") return v;
+  // statNum helper: turn '55%' / 12 / '12' into a number (0 if not numeric).
   const n = parseFloat(String(v).replace("%", ""));
   return Number.isFinite(n) ? n : 0;
 }
@@ -935,6 +1005,7 @@ interface ShapedDetail {
   events: MatchEvent[];
   live: LiveDetail;
   corners: [number, number];
+  // Pair order for corners/cards is [home, away].
   yellowCards: [number, number];
 }
 
@@ -944,7 +1015,9 @@ function buildLineups(
   apiLineups: any[],
   sideOf: (name: string) => "home" | "away" | undefined,
 ): { home: LineupPlayer[]; away: LineupPlayer[] } | undefined {
+  // Need both teams' lineup entries, otherwise no lineup.
   if (!apiLineups || apiLineups.length < 2) return undefined;
+  // toPlayers: map API-Football's startXI slots into LineupPlayer objects.
   const toPlayers = (team: any): LineupPlayer[] =>
     (team?.startXI ?? []).map((slot: any) => {
       const p = slot.player ?? {};
@@ -953,6 +1026,7 @@ function buildLineups(
       return {
         number: Number(p.number ?? 0),
         positionId: 0,
+        // Mark as starter and copy name/photo/position.
         starter: true,
         name: p.name,
         photo: p.id ? AF_PHOTO(p.id) : undefined,
@@ -967,6 +1041,7 @@ function buildLineups(
   const away = apiLineups.find((t) => sideOf(t?.team?.name ?? "") === "away") ?? apiLineups[1];
   const h = toPlayers(home);
   const a = toPlayers(away);
+  // Both teams must have players.
   if (!h.length || !a.length) return undefined;
   return { home: h, away: a };
 }
@@ -976,6 +1051,8 @@ function shapeApiFootball(
   detail: ApiFootballDetail,
   homeName: string,
   awayName: string,
+  // baseLive = what TxLINE already produced (meta, etc.); the shaped data from API-Football is
+  // merged on top.
   baseLive: LiveDetail | undefined,
   proofDepth: number | undefined,
   status: MatchStatus,
@@ -988,6 +1065,7 @@ function shapeApiFootball(
     const t = afNorm(teamName);
     if (!t) return undefined;
     if (t.includes(hN) || hN.includes(t)) return "home";
+    // Second try: does the name belong to the AWAY team? Otherwise unknown (undefined).
     if (t.includes(aN) || aN.includes(t)) return "away";
     return undefined;
   };
@@ -1012,7 +1090,9 @@ function shapeApiFootball(
     const side = sideOf(e?.team?.name ?? "");
     const min = minuteOf(e);
     const type = String(e?.type ?? "").toLowerCase();
+    // Detail text of the event (e.g. 'Own Goal', 'Penalty', 'Yellow Card').
     const dtl = String(e?.detail ?? "");
+    // Player and assist names.
     const player = e?.player?.name as string | undefined;
     const assist = e?.assist?.name as string | undefined;
 
@@ -1022,6 +1102,7 @@ function shapeApiFootball(
       const own = /own goal/i.test(dtl);
       const pen = /penalty/i.test(dtl);
       timeline.push({ minute: min, type: "goal", team: side, player });
+      // Feed row: kind penalty/goal, side, 'Player · OG · assist X'.
       feed.push({
         minute: min,
         kind: pen ? "penalty" : "goal",
@@ -1033,6 +1114,7 @@ function shapeApiFootball(
       const red = /red/i.test(dtl);
       if (side === "home") red ? rH++ : yH++;
       else if (side === "away") red ? rA++ : yA++;
+      // Timeline marker + feed row for a card.
       timeline.push({ minute: min, type: red ? "red" : "yellow", team: side, player });
       feed.push({ minute: min, kind: red ? "red" : "yellow", team: side, detail: player });
     // Substitution: API-Football puts the player coming ON in `player` and the one going OFF in
@@ -1052,7 +1134,9 @@ function shapeApiFootball(
   const markers: FeedEvent[] = [{ minute: 0, kind: "kickoff" }];
   const hadSecondHalf = status === "finished" || evs.some((e) => minuteOf(e) > 45);
   if (hadSecondHalf) markers.push({ minute: 45, kind: "halftime" });
+  // Full-time marker only for finished matches.
   if (status === "finished") markers.push({ minute: 90, kind: "fulltime" });
+  // Merge markers + feed, sorted by minute.
   const feedAll = [...markers, ...feed].sort((a, b) => a.minute - b.minute);
 
   // ---- per-team statistics: look up named stats (Ball Possession, Total Shots, Fouls, Corner
@@ -1061,6 +1145,8 @@ function shapeApiFootball(
   const statFor = (side: "home" | "away") => {
     const entry = (detail.statistics ?? []).find((s: any) => sideOf(s?.team?.name ?? "") === side);
     const map = new Map<string, unknown>();
+    // Fill a map of the team's named statistics (lower-cased names) - then statNum() turns the
+    // values into numbers.
     for (const s of entry?.statistics ?? []) map.set(String(s.type).toLowerCase(), s.value);
     return (label: string) => statNum(map.get(label.toLowerCase()));
   };
@@ -1083,15 +1169,18 @@ function shapeApiFootball(
     events: feedAll,
     possession: { home: possHome, away: 100 - possHome },
     danger: { home: dangerHome, away: 100 - dangerHome },
+    // Shots and on-target shots from the named API-Football statistics.
     shots: {
       home: sh("Total Shots"),
       away: sa("Total Shots"),
       onTargetHome: sh("Shots on Goal"),
       onTargetAway: sa("Shots on Goal"),
     },
+    // 'Fouls' go into the freeKicks field (the UI relabels it Fouls for API-Football/ESPN).
     freeKicks: { home: sh("Fouls"), away: sa("Fouls") },
     subs: [],
     redCards: { home: rH, away: rA },
+    // Lineup built from the API-Football startXI.
     lineup: buildLineups(detail.lineups, sideOf),
     meta: baseLive?.meta ?? {},
     proofDepth,
@@ -1103,6 +1192,7 @@ function shapeApiFootball(
     events: timeline.sort((a, b) => a.minute - b.minute),
     live,
     corners: [sh("Corner Kicks"), sa("Corner Kicks")],
+    // Yellow card counts [home, away].
     yellowCards: [yH, yA],
   };
 }
@@ -1114,11 +1204,15 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // with null).
   // Scores carry the richest data — retry once on a transient failure.
   const getScores = () =>
+    // getScores(): fetch the score/event snapshot; on failure retry ONCE after 200 ms (a short
+    // retry for transient errors), then give up (null).
     apiGet<RawScore[]>(`/api/scores/snapshot/${raw.FixtureId}`).catch(async () => {
       await new Promise((r) => setTimeout(r, 200));
       return apiGet<RawScore[]>(`/api/scores/snapshot/${raw.FixtureId}`).catch(() => null);
     });
   // Promise.all runs the three requests concurrently instead of one after another (faster).
+  // Promise.all: odds, scores and verification are independent, so run them in PARALLEL (faster
+  // than awaiting one by one).
   const [odds, freshScores, verif] = await Promise.all([
     apiGet<RawOdds[]>(`/api/odds/snapshot/${raw.FixtureId}`).catch(() => null),
     getScores(),
@@ -1137,6 +1231,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   const { status, minute } = mapStatus(scores, raw.StartTime);
   const { p1, p2, events: rawEvents } = mapScore(scores);
   const oddsHistoryRaw = mapOddsHistory(odds);
+  // Cumulative stats (goals/corners/cards) from the accumulated events.
   const stats = mapLiveStats(scores);
 
   // TxLINE speaks in 'Participant 1/2'; our UI speaks in home/away. Raw.Participant1IsHome says
@@ -1150,6 +1245,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   const homeId = p1Home ? raw.Participant1Id : raw.Participant2Id;
   const away = p1Home ? raw.Participant2 : raw.Participant1;
   const awayId = p1Home ? raw.Participant2Id : raw.Participant1Id;
+  // Scores flipped to home/away depending on which participant is home.
   const homeScore = p1Home ? p1 : p2;
   const awayScore = p1Home ? p2 : p1;
 
@@ -1159,6 +1255,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // if p2 is home, swap home/away probabilities.
   const oddsHistory =
     oddsHistoryRaw.length >= 3
+      // If participant 2 is the home side, swap home/away in every odds-history point.
       ? p1Home
         ? oddsHistoryRaw
         : oddsHistoryRaw.map((o) => ({ t: o.t, home: o.away, draw: o.draw, away: o.home }))
@@ -1172,6 +1269,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
     status !== "scheduled"
       ? {
           corners: (p1Home ? [cornersP[0], cornersP[1]] : [cornersP[1], cornersP[0]]) as [number, number],
+          // Same swap for yellow cards.
           yellowCards: (p1Home ? [cardsP[0], cardsP[1]] : [cardsP[1], cardsP[0]]) as [number, number],
         }
       : undefined;
@@ -1181,6 +1279,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
     status === "scheduled"
       ? []
       : rawEvents.map((e) => ({
+          // Spread the original event, then flip its team if participant 1 is NOT the home side.
           ...e,
           team: raw.Participant1IsHome ? e.team : (e.team === "home" ? "away" : "home"),
         }));
@@ -1193,6 +1292,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // formations, and per-team stats — for any fixture we can resolve. TxLINE
   // stays the source for the live score, odds and Solana verification. Both
   // sources are cached per-endpoint so we stay polite / within budget.
+  // enriched = did ESPN/API-Football give us richer detail?
   let enriched = false;
   // applyDetail: overwrite our timeline / live detail / stats with the richer source, keeping
   // TxLINE's totals when the detail source has none yet.
@@ -1201,12 +1301,15 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
     live = shaped.live;
     // Prefer the detail source's corners/yellows; fall back to TxLINE's real
     // cumulative totals if stats haven't been published yet (early live).
+    // A corners/yellow value of 0 means 'not published yet' -> fall back to TxLINE's own cumulative
+    // totals.
     const cornersReal = shaped.corners[0] || shaped.corners[1];
     const yellowReal = shaped.yellowCards[0] || shaped.yellowCards[1];
     liveStats = {
       corners: cornersReal ? shaped.corners : liveStats?.corners ?? [0, 0],
       yellowCards: yellowReal ? shaped.yellowCards : liveStats?.yellowCards ?? [0, 0],
     };
+    // Remember that enrichment succeeded (stops the synthetic fallback).
     enriched = true;
   };
 
@@ -1227,6 +1330,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
         applyDetail(espn);
       }
     } catch (e) {
+      // ESPN failure is logged and ignored (the match page still works with TxLINE data).
       console.error("ESPN enrichment failed:", e);
     }
 
@@ -1235,6 +1339,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
     if (!enriched) {
       try {
         const detail = await getApiFootballDetail(dateIso, home, away, { live: isLive });
+        // API-Football result counts only if it actually contains data.
         if (detail && (detail.events.length || detail.statistics.length || detail.lineups.length)) {
           applyDetail(shapeApiFootball(detail, home, away, live, verif.depth, status));
         }
@@ -1252,6 +1357,9 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // out-of-window friendly). TxLINE records just Goals+Corners with a real
   // half-split, so synthesize the rest deterministically, anchored to the real
   // score, so the card isn't blank. Never runs when real detail is available.
+  // Last resort: a FINISHED match with no richer source gets a SYNTHETIC detail (HONEST NOTE: goal
+  // minutes and stats are invented, but anchored to the real score and the real half-by-half goal
+  // split).
   if (!enriched && status === "finished") {
     // Seed from the fixture id so the same match always produces the same numbers.
     const seed = fnv1a(`synth-${raw.FixtureId}`);
@@ -1260,10 +1368,13 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
     const awaySplit = realGoalSplit(scores, p1Home ? 2 : 1);
     // Place each side's goals in the half they were really scored in.
     // Distribute each side's goals within the halves they actually scored in.
+    // Goal minutes for the home side: first-half goals spread across 0-45, second-half goals across
+    // 45-90 (seeded, so repeatable).
     const homeMins = [
       ...spreadMinutes(Math.min(homeSplit.h1Goals, homeScore), 0, 45, seed + 11),
       ...spreadMinutes(Math.max(0, homeScore - homeSplit.h1Goals), 45, 90, seed + 12),
     ];
+    // Same for the away side.
     const awayMins = [
       ...spreadMinutes(Math.min(awaySplit.h1Goals, awayScore), 0, 45, seed + 21),
       ...spreadMinutes(Math.max(0, awayScore - awaySplit.h1Goals), 45, 90, seed + 22),
@@ -1288,6 +1399,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
       events: [...realFeed, ...goalFeed].sort((a, b) => a.minute - b.minute),
       possession: { home: st.possHome, away: 100 - st.possHome },
       danger: live?.danger ?? { home: st.possHome, away: 100 - st.possHome },
+      // Synthetic shots / on-target shots.
       shots: { home: st.shotsHome, away: st.shotsAway, onTargetHome: st.onTHome, onTargetAway: st.onTAway },
       freeKicks: { home: st.fkHome, away: st.fkAway },
       subs: live?.subs ?? [],
@@ -1302,10 +1414,13 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
   // THE FINAL Fixture object returned for one match: ids, stage, kickoff, status/minute, teams,
   // score, decimal odds, goal timeline, odds history, live stats, rich live detail and the on-chain
   // verification.
+  // THE FIXTURE OBJECT. HONEST NOTE: `venue` is an empty string for live fixtures (TxLINE's
+  // snapshot has no venue), so the UI shows only the stage there.
   const built: Fixture = {
     id: String(raw.FixtureId),
     stage: raw.Competition,
     venue: "",
+    // Kick-off time: StartTime converted to an ISO string.
     kickoff: new Date(raw.StartTime).toISOString(),
     status,
     minute,
@@ -1321,6 +1436,7 @@ async function buildFixture(raw: RawFixture): Promise<Fixture> {
     verification,
   };
 
+  // Return the assembled fixture.
   return built;
 }
 
@@ -1342,6 +1458,7 @@ async function loadAll(): Promise<Fixture[]> {
     await guestJwt();
   } catch {
     /* apiGet retries auth per-call; fall through */
+  // Warm-up finished (success or failure).
   }
 
   // Fixture WINDOW in epoch-days: from `lookback` days ago (default 16, env TXLINE_LOOKBACK_DAYS)
@@ -1355,6 +1472,7 @@ async function loadAll(): Promise<Fixture[]> {
   const today = Math.floor(Date.now() / 86_400_000);
   const lookback = Math.max(1, Number(process.env.TXLINE_LOOKBACK_DAYS) || 16);
   const days: number[] = [];
+  // Days from `lookback` days ago up to tomorrow.
   for (let d = today - lookback; d <= today + 1; d++) days.push(d);
 
   // Collect fixtures de-duplicated by FixtureId.
@@ -1365,10 +1483,14 @@ async function loadAll(): Promise<Fixture[]> {
     COMPETITIONS.flatMap((comp) =>
       days.map(async (d) => {
         try {
+          // One GET per (competition x day) - the API is queried by competition and start epoch-
+          // day.
           const list = await apiGet<RawFixture[]>(
             `/api/fixtures/snapshot?competitionId=${comp}&startEpochDay=${d}`,
           );
+          // De-duplicate by FixtureId (first one wins).
           for (const f of list) if (!rawMap.has(f.FixtureId)) rawMap.set(f.FixtureId, f);
+        // A failed request just skips that day.
         } catch {
           /* skip */
         }
@@ -1382,6 +1504,7 @@ async function loadAll(): Promise<Fixture[]> {
   // empty result over good data — serve last-good and retry again in 3s.
   if (rawMap.size === 0) {
     const fallback = lastGood ?? [];
+    // Cache the fallback for only 3 seconds so we retry soon.
     cache = { at: Date.now(), fixtures: fallback, ttl: 3_000 };
     return fallback;
   }
@@ -1394,6 +1517,7 @@ async function loadAll(): Promise<Fixture[]> {
   fixtures.sort(
     (a, b) =>
       rank[a.status] - rank[b.status] ||
+      // Within a rank: finished matches newest first, all others by kickoff ascending.
       (a.status === "finished" ? +new Date(b.kickoff) - +new Date(a.kickoff) : +new Date(a.kickoff) - +new Date(b.kickoff)),
   );
 
@@ -1413,6 +1537,7 @@ export class LiveTxLineClient implements TxLineClient {
 
   // All fixtures, optionally filtered by status.
   async getFixtures(status?: MatchStatus): Promise<Fixture[]> {
+    // Everything is served from the shared cache when it is fresh.
     const all = await loadAll();
     return status ? all.filter((f) => f.status === status) : all;
   }
@@ -1429,6 +1554,7 @@ export class LiveTxLineClient implements TxLineClient {
     const f = await this.getFixture(id);
     if (!f || f.status !== "finished") return null;
     const outcome = f.homeScore > f.awayScore ? "home" : f.homeScore < f.awayScore ? "away" : "draw";
+    // HONEST NOTE: `finishedAt` is the kickoff time (the feed gives no real end time).
     return {
       fixtureId: f.id,
       homeScore: f.homeScore,

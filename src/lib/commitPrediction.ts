@@ -8,6 +8,15 @@
 // HONEST NOTE: after the server returns, the prediction (stake, odds, status) is stored ONLY in
 // this browser's localStorage; the chain holds just the hash.
 // 'use client': uses the browser identity (localStorage) and crypto.randomUUID.
+// CROSS-Q (brief): WHY sign the commitment in the browser?  A: the ed25519 signature lets the
+// server (and anyone later) verify that the holder of this key made exactly this pick - no trust in
+// the client's say-so. WHY a random nonce (UUID)?  A: two identical picks must produce different
+// hashes, and the nonce doubles as the prediction id. WHY hash + anchor on Solana?  A: the
+// transaction's block time is a public timestamp, proving the pick existed before the result. WHY
+// the same canonical string on client and server?  A: both must serialise the commitment
+// identically or hash/signature checks fail. HONEST NOTE: createdAt comes from the client clock,
+// and the server route does not compare it with the kickoff time or keep a replay store (see
+// api/commit/route.ts).
 "use client";
 
 // getIdentity = the in-browser keypair; signMessage = sign with it.
@@ -20,6 +29,7 @@ import { addPrediction, type Prediction } from "@/lib/predictions";
 import type { Fixture } from "@/lib/txline";
 
 // Decimal odds locked in at commit time (these decide the payout later).
+// Which odds are locked for the payout? Only the 1X2 market uses real fixture odds.
 function oddsForPick(fixture: Fixture, pick: Pick): number {
   // 1X2: the odds already on the fixture for home / draw / away.
   if (pick.market === "1x2") return fixture.odds[pick.value];
@@ -44,11 +54,14 @@ export async function commitPrediction(
   wallet?: { publicKey: string; signMessage: (msg: Uint8Array) => Promise<Uint8Array> }
 ): Promise<Prediction> {
   // Author = the linked wallet's public key if provided, else the in-browser identity's key.
+  // Two signing modes share one flow: external wallet (Phantom) or the app's own local key.
   const authorPubkey = wallet ? wallet.publicKey : getIdentity().publicKey;
   // Build the Commitment object (fixture, pick, random UUID nonce, client time, author).
   const commitment: Commitment = {
     fixtureId: fixture.id,
     pick,
+    // crypto.randomUUID(): browser-native unique id (needs a secure context, i.e. https or
+    // localhost).
     nonce: crypto.randomUUID(),
     createdAt: Date.now(),
     author: authorPubkey,
@@ -61,6 +74,7 @@ export async function commitPrediction(
     const sigBytes = await wallet.signMessage(new TextEncoder().encode(messageStr));
     // ...and bs58-encode the returned signature bytes (bs58 is imported lazily only when needed).
     // bs58 encode the Uint8Array signature from the wallet
+    // Dynamic import = bs58 is loaded only on the wallet path (smaller initial bundle).
     const bs58 = (await import("bs58")).default;
     signature = bs58.encode(sigBytes);
   // IDENTITY PATH: sign locally with the stored ed25519 key.
@@ -69,6 +83,7 @@ export async function commitPrediction(
   }
 
   // Send commitment + signature to the server, which verifies, hashes and anchors it.
+  // POST to our own API route; it verifies the signature, hashes, and anchors via the relayer.
   const res = await fetch("/api/commit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -76,6 +91,7 @@ export async function commitPrediction(
   });
   // Non-OK -> read the server's error message (or a generic one) and THROW so the UI shows it.
   if (!res.ok) {
+    // `.catch(() => ({}))` keeps error handling safe when the response body isn't JSON.
     const err = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(err.error ?? `Commit failed (${res.status})`);
   }
@@ -109,6 +125,8 @@ export async function commitPrediction(
     points: 0,
   };
   // Persist it (also deducts the stake from the local bankroll and notifies listeners).
+  // addPrediction deducts the stake locally and stores the record - after the server has accepted
+  // the commit.
   addPrediction(prediction);
   return prediction;
 }

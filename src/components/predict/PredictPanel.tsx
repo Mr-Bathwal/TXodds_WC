@@ -19,6 +19,15 @@
 // click time) - only a FINISHED match closes it. (3) The over/under line is fixed at 2.5 with fixed
 // odds 1.9; balances are local points, not money.
 // 'use client': state, effects and browser wallet APIs.
+// CROSS-Q (brief): WHY a local bankroll and not real money?  A: it is a free-to-play demo; only the
+// TIMESTAMPED COMMITMENT is on-chain (devnet), so no real funds are at risk. WHY useRef for the
+// previous odds?  A: we need the old value to decide up/down, but changing it must not re-render.
+// WHY two small effects (compare, then clear after 1 s)?  A: one effect sets the flash direction;
+// the other owns the timer and its cleanup. WHY derive `potential`, `done`, `insufficient` during
+// render instead of state?  A: they are pure functions of existing state, so storing them could go
+// stale. HONEST NOTES: over/under uses a fixed 1.9 and next-goal 2.5 (placeholders, not market
+// odds); betting stays open during live play at the current odds; a settled tile shows 0.00 for the
+// winner and 1000.00 for losers (a display convention, not a price).
 "use client";
 
 // useRef keeps the previous odds across renders without causing a re-render.
@@ -57,6 +66,8 @@ const PRESETS = [100, 250, 500, 1000];
 
 // oddsForPick duplicates the helper in commitPrediction.ts (same fixed 1.9 / 2.5 placeholders for
 // non-1X2 markets).
+// oddsForPick is duplicated from commitPrediction.ts (both must stay in sync, otherwise the
+// displayed 'to win' differs from the stored odds).
 function oddsForPick(fixture: Fixture, pick: Pick): number {
   if (pick.market === "1x2") return fixture.odds[pick.value];
   if (pick.market === "over_under") return 1.9;
@@ -87,6 +98,8 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
 
   // SYNC EFFECT: read balance + this match's bets from localStorage now, and again whenever ANY
   // component fires the 'matchpulse:predictions' event.
+  // Effect: keep balance and this match's bets in sync with localStorage (initial read + any change
+  // broadcast by the 'matchpulse:predictions' event).
   useEffect(() => {
     const refresh = () => {
       setBalance(getBalance());
@@ -101,6 +114,8 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
   // Keep the stake inside [MIN_STAKE, balance] whenever the balance changes (functional setState
   // reads the latest stake).
   // keep the stake within the available bankroll
+  // Effect: whenever the balance changes, clamp the stake so it is never above the balance or below
+  // MIN_STAKE.
   useEffect(() => {
     setStake((s) => Math.min(Math.max(MIN_STAKE, s), Math.max(MIN_STAKE, balance)));
   }, [balance]);
@@ -131,6 +146,7 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
   // handleCommit: called by the main button.
   async function handleCommit() {
     // Guard clauses: need a pick, a valid stake, and enough balance.
+    // Guard clauses: nothing chosen, stake too small, or stake above the balance -> do nothing.
     if (!pick || stake < MIN_STAKE || stake > balance) return;
     // Status machine: 'signing' disables the button and shows 'Anchoring on Solana...'.
     setStatus("signing");
@@ -138,8 +154,11 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
     try {
       // Pass the wallet to commitPrediction only when it is connected AND supports signMessage;
       // undefined otherwise.
+      // If a wallet is connected and can sign messages, use it; otherwise commitPrediction falls
+      // back to the local browser identity.
       const wallet = publicKey && signMessage ? { publicKey: publicKey.toBase58(), signMessage } : undefined;
       // THE WORK: sign, POST /api/commit, store the prediction (throws on failure).
+      // `await` the whole flow: sign -> POST /api/commit -> save locally. Throws on any failure.
       const result = await commitPrediction(fixture, pick, stake, wallet);
       setCommitted(result);
       setStatus("done");
@@ -152,13 +171,18 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
 
   // DERIVED VALUES (computed each render, not stored in state): receipt visible?, the odds of the
   // chosen pick, the potential winnings (stake x odds), and whether the stake exceeds the balance.
+  // done = commit succeeded and we have the record (show the receipt).
   const done = status === "done" && committed;
+  // Odds of the selected pick (0 if none).
   const selectedOdds = pick ? oddsForPick(fixture, pick) : 0;
+  // Potential payout = stake x odds, rounded.
   const potential = pick ? pointsFor(selectedOdds, stake) : 0;
+  // insufficient: stake exceeds the balance (red border + disabled button).
   const insufficient = stake > balance;
 
   // The odds tiles to render for the current market. `as const` keeps literal types. When the match
   // is closed they show the settled values; otherwise live odds.
+  // The odds tiles for the current market; for a finished match the tiles show the settled result.
   const options =
     market === "1x2"
       ? ([
@@ -187,16 +211,20 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
   //   KEYWORDS: conditional rendering with && and ternaries, .map with key, className composition
   // via cn().
   return (
+    // Return the panel.
     <section>
+      {/* Header row: title on the left, balance (+ top-up) on the right. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">Predict &amp; Prove</h2>
         <div className="flex items-center gap-3">
           <span className="font-mono text-sm">
             <span className="text-muted">Balance </span>
+            {/* Balance turns red when below 500. */}
             <span className={cn("font-semibold", balance < 500 ? "text-danger" : "text-pitch")}>
               {balance.toLocaleString()}
             </span>
           </span>
+          {/* Top-up button only if the demo rules allow it and the balance is low (< 2000). */}
           {canTopUp() && balance < 2000 && (
             <button
               onClick={() => topUp()}
@@ -208,6 +236,7 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
         </div>
       </div>
 
+      {/* Three states: receipt after success, otherwise the betting UI. */}
       {done ? (
         <CommittedReceipt
           prediction={committed!}
@@ -215,13 +244,16 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
         />
       ) : (
         <>
+          {/* Closed banner for finished matches. */}
           {closed && (
             <div className="mb-3 rounded-lg border border-border/50 bg-surface-2/60 px-3 py-2 text-center text-xs text-muted">
               Match ended · final odds settled — betting is closed
             </div>
           )}
+          {/* Market tabs (match result / total goals) and the live-odds indicator. */}
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex gap-1 rounded-full bg-surface-2 p-1 text-sm">
+              {/* Tab buttons; switching the market clears the current pick. */}
               {(["1x2", "over_under"] as Market[]).map((m) => (
                 <button
                   key={m}
@@ -235,6 +267,7 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
                 </button>
               ))}
             </div>
+            {/* Pulsing 'odds moving live' hint during live matches. */}
             {isLive && (
               <span className="flex items-center gap-1.5 text-[11px] text-muted">
                 <span className="live-dot h-1.5 w-1.5 rounded-full bg-pitch" /> odds moving live
@@ -242,9 +275,13 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
             )}
           </div>
 
+          {/* Odds grid: 3 columns for 1X2, 2 for over/under. */}
           <div className={cn("grid gap-2", market === "1x2" ? "grid-cols-3" : "grid-cols-2")}>
+            {/* One OptionButton per outcome. */}
             {options.map((o) => (
               <OptionButton
+                // Props passed down: label, odds, potential points, live flag, settled result,
+                // selected flag and the click handler (ignored when closed).
                 key={o.key}
                 label={o.label}
                 odds={o.odds}
@@ -258,13 +295,17 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
           </div>
 
           {/* stake — presets + manual entry + max */}
+          {/* Stake controls (dimmed and inert when the match is closed). */}
           <div className={cn("mt-4", closed && "pointer-events-none opacity-50")}>
+            {/* Label row: 'Stake' and an 'Over balance' warning. */}
             <div className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted">
               <span>Stake</span>
               {insufficient && !closed && <span className="text-danger">Over balance</span>}
             </div>
+            {/* Preset buttons + manual number input + Max. */}
             <div className="flex gap-2">
               <div className="flex flex-1 gap-2">
+                {/* Preset stake buttons (100/250/500/1000), disabled when above the balance. */}
                 {PRESETS.map((s) => (
                   <button
                     key={s}
@@ -279,6 +320,8 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
                   </button>
                 ))}
               </div>
+              {/* Manual stake input: onChange parses to an integer, then clamps to */}
+              {/* [MIN_STAKE, balance]. */}
               <input
                 type="number"
                 min={MIN_STAKE}
@@ -290,6 +333,7 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
                   insufficient ? "border-danger" : "border-border",
                 )}
               />
+              {/* Max = stake the whole balance. */}
               <button
                 onClick={() => setStake(balance)}
                 className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted hover:border-pitch/40 hover:text-pitch"
@@ -299,6 +343,9 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
             </div>
           </div>
 
+          {/* Main action: closed -> disabled 'Match ended' (clicking sets an info error); no */}
+          {/* wallet -> the wallet connect button; otherwise the 'Stake -> win' commit button */}
+          {/* (disabled until a pick, enough balance and valid stake). */}
           {closed ? (
             <button
               onClick={() => setError("Match ended — betting is closed.")}
@@ -321,6 +368,8 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
                   : "bg-gradient-to-r from-sol-purple to-sol-teal text-background hover:opacity-90",
               )}
             >
+              {/* Button label: anchoring / insufficient / 'Stake X -> win Y' / 'Choose your */}
+              {/* call'. */}
               {status === "signing"
                 ? "Anchoring on Solana…"
                 : insufficient
@@ -330,6 +379,7 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
                     : "Choose your call"}
             </button>
           )}
+          {/* Footnote explaining the on-chain anchoring. */}
           <p className="mt-2 text-center text-xs text-muted">
             {closed
               ? "This match is over — the market is settled and shown for reference only."
@@ -337,13 +387,17 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
                 ? "Live odds locked at this instant & anchored on-chain. Bet as many times as you like."
                 : "Each pick is hashed & timestamped on-chain. You can place multiple bets as odds move."}
           </p>
+          {/* Error from the commit attempt, if any. */}
           {error && <p className="mt-2 text-center text-xs text-danger">{error}</p>}
         </>
       )}
 
       {/* your bets on this match */}
+      {/* 'Your bets on this match' list - only if there are bets. */}
       {bets.length > 0 && (
         <div className="mt-6">
+          {/* Header with the count and a Show more / Show less toggle (only when more than */}
+          {/* 3). */}
           <div className="mb-2 text-[11px] uppercase tracking-wider text-muted flex justify-between items-center">
             <span>Your bets on this match ({bets.length})</span>
             {bets.length > 3 && (
@@ -355,6 +409,7 @@ export function PredictPanel({ fixture }: { fixture: Fixture }) {
               </button>
             )}
           </div>
+          {/* The bets (first 3, or all when expanded). */}
           <div className="divide-y divide-border/40">
             {(showAllBets ? bets : bets.slice(0, 3)).map((b) => (
               <BetRow key={b.id} bet={b} fixture={fixture} />
@@ -386,16 +441,20 @@ function OptionButton({
   result?: "won" | "lost";
 }) {
   // prev remembers the previous odds value across renders (a ref does not trigger re-renders).
+  // prev = last odds value (ref: no re-render when it changes).
   const prev = useRef(odds);
   // flash = 'up' | 'down' | null: which direction to highlight.
+  // flash = which direction to highlight (or none).
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   // Derived: settled tile? did it win? implied probability = 1 / odds as a percent.
   const settled = result != null;
   const won = result === "won";
+  // Implied probability (1/odds) shown inside the tile and as the bottom bar width.
   const implied = settled ? 0 : Math.round((1 / odds) * 100);
 
   // EFFECT 1: compare new odds with the previous ones and set the flash direction, then store the
   // new value.
+  // Effect 1: odds changed -> set flash up/down, then remember the new value.
   useEffect(() => {
     if (settled) return;
     if (odds > prev.current) setFlash("up");
@@ -403,6 +462,7 @@ function OptionButton({
     prev.current = odds;
   }, [odds, settled]);
   // EFFECT 2: clear the flash after 1 s; the cleanup cancels the timer if it re-runs or unmounts.
+  // Effect 2: remove the flash after 1 second; cleanup cancels the timer.
   useEffect(() => {
     if (!flash) return;
     const t = setTimeout(() => setFlash(null), 1000);
@@ -413,6 +473,8 @@ function OptionButton({
   // bar at the bottom whose WIDTH is the implied probability; the label, the odds with ▲/▼ while
   // live, and 'win N' points.
   return (
+    // Tile button: border/colour by state - settled (won / lost), selected, hover; ring flash on
+    // odds moves.
     <button
       onClick={onClick}
       className={cn(
@@ -428,6 +490,7 @@ function OptionButton({
         !settled && flash === "down" && "ring-1 ring-danger/60",
       )}
     >
+      {/* Bottom bar: width = implied probability (full width for a won settled tile). */}
       <div
         className={cn(
           "absolute bottom-0 left-0 h-0.5 transition-all duration-700",
@@ -435,17 +498,21 @@ function OptionButton({
         )}
         style={{ width: settled ? (won ? "100%" : "0%") : `${implied}%` }}
       />
+      {/* Outcome label (team code, 'Draw', 'Over 2.5'...). */}
       <span className="text-sm font-semibold">{label}</span>
+      {/* Odds text, green when the odds rose, red when they fell. */}
       <span
         className={cn(
           "mt-0.5 flex items-center gap-1 font-mono text-xs transition-colors duration-300",
           flash === "up" ? "text-pitch" : flash === "down" ? "text-danger" : "text-muted",
         )}
       >
+        {/* Tiny arrows ▲▼ shown during live matches while the flash is active. */}
         {live && flash === "up" && <span aria-hidden>▲</span>}
         {live && flash === "down" && <span aria-hidden>▼</span>}
         {odds.toFixed(2)}{!settled && ` · ${implied}%`}
       </span>
+      {/* Bottom line: 'Won'/'Lost' for settled tiles, else the potential win. */}
       {settled ? (
         <span className={cn("mt-1 text-[11px] font-semibold uppercase tracking-wider", won ? "text-pitch" : "text-muted")}>
           {won ? "Won" : "Lost"}
@@ -458,6 +525,7 @@ function OptionButton({
 }
 
 // BetRow: one saved bet on this match (pick, stake @ odds, status, explorer link).
+// BetRow: a compact row for one saved bet.
 function BetRow({ bet, fixture }: { bet: Prediction; fixture: Fixture }) {
   // Colour by status.
   const tone =
@@ -472,14 +540,17 @@ function BetRow({ bet, fixture }: { bet: Prediction; fixture: Fixture }) {
   const toWin = Math.round((bet.stake ?? 100) * bet.oddsAtCommit);
   // RENDER: pick label, 'stake @ odds', status text ('to win N' / '+points' / status) and a
   // shortened tx signature linking to the explorer.
+  // Return the row.
   return (
     <div className="flex items-center justify-between py-2.5 text-sm">
+      {/* Left: pick and 'stake @ odds'. */}
       <div className="min-w-0">
         <span className="font-medium">{pickLabel(bet.pick, fixture.home.code, fixture.away.code)}</span>
         <span className="ml-2 font-mono text-xs text-muted">
           {(bet.stake ?? 100).toLocaleString()} @ {bet.oddsAtCommit.toFixed(2)}
         </span>
       </div>
+      {/* Right: status text and the explorer link (shortened signature). */}
       <div className="flex items-center gap-3">
         <span className={cn("font-mono text-xs font-semibold uppercase tracking-wider", tone)}>
           {bet.status === "pending"
@@ -497,24 +568,30 @@ function BetRow({ bet, fixture }: { bet: Prediction; fixture: Fixture }) {
 }
 
 // CommittedReceipt: success screen after a commit.
+// CommittedReceipt: confirmation screen after a successful commit.
 function CommittedReceipt({ prediction, onReset }: { prediction: Prediction; onReset: () => void }) {
   // Stake (falls back to 100 for older saved bets without one).
   const stake = prediction.stake ?? 100;
   // RENDER: tick icon, 'Bet placed & anchored on-chain', stake / odds / to-win, the SHA-256 hash
   // and tx signature (shortened), an explorer link (labelled 'devnet demo' when the anchor was
   // simulated), and a reset button.
+  // Return the receipt.
   return (
     <div className="text-center">
+      {/* Green circle with a tick icon. */}
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-pitch/15">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-pitch">
           <path d="m5 13 4 4L19 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
+      {/* Headline. */}
       <p className="font-semibold">Bet placed &amp; anchored on-chain</p>
+      {/* Stake, odds and potential win. */}
       <p className="mt-1 text-xs text-muted">
         {stake.toLocaleString()} staked at {prediction.oddsAtCommit.toFixed(2)} · to win{" "}
         <span className="text-pitch">{Math.round(stake * prediction.oddsAtCommit).toLocaleString()}</span>
       </p>
+      {/* Hash (SHA-256 of the commitment) and the transaction signature, shortened. */}
       <div className="mt-3 rounded-xl bg-surface-2 p-3 text-left font-mono text-xs">
         <div className="flex justify-between gap-2">
           <span className="text-muted">hash</span>
@@ -525,6 +602,7 @@ function CommittedReceipt({ prediction, onReset }: { prediction: Prediction; onR
           <span>{shortAddress(prediction.signature, 6)}</span>
         </div>
       </div>
+      {/* Explorer link; label differs for simulated (demo) anchors. */}
       <a
         href={prediction.explorer}
         target="_blank"
@@ -533,6 +611,7 @@ function CommittedReceipt({ prediction, onReset }: { prediction: Prediction; onR
       >
         {prediction.simulated ? "View anchor (devnet demo) ↗" : "Verify on Solana Explorer ↗"}
       </a>
+      {/* Reset button: clears the pick and returns to the betting UI. */}
       <button onClick={onReset} className="mt-3 rounded-full bg-pitch px-5 py-1.5 text-xs font-semibold text-background">
         Place another bet
       </button>

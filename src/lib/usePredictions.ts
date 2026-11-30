@@ -3,6 +3,14 @@
 // KEYWORDS: custom hook, useState + useEffect, window CustomEvent subscription
 // ('matchpulse:predictions'), cleanup, useCallback, derived stats, effect that reacts to SWR data.
 // 'use client': hooks + localStorage.
+// CROSS-Q (brief): WHY a window event ('matchpulse:predictions') and not Context/Redux?  A:
+// predictions live in localStorage, outside React; any module that writes them dispatches the
+// event, and every hook instance re-reads - no provider needed. WHY an empty initial state?  A:
+// localStorage doesn't exist during server rendering; starting empty keeps the server HTML and the
+// first client render identical (no hydration mismatch). WHY settle in the browser?  A: there is no
+// backend, so the client grades pending picks when it sees a finished fixture. HONEST NOTE: because
+// grading and balances are client-side, a user could edit localStorage; the on-chain commitment
+// only proves WHEN a pick was made, not that the local balance is honest.
 "use client";
 
 // React hooks.
@@ -41,6 +49,7 @@ export function usePredictions(): { predictions: Prediction[]; stats: UserStats;
 
   // AUTO-SETTLE: each time new fixture data arrives, grade pending predictions whose match has
   // finished (pays out wins, refunds voids) and refresh if anything changed.
+  // Settlement runs every time SWR delivers new fixtures (about every 5 s).
   // Grade pending predictions whenever fresh fixtures arrive.
   useEffect(() => {
     if (data?.fixtures) {
