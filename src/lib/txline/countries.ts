@@ -1,14 +1,27 @@
+// =====================================================================================
+// FILE: src/lib/txline/countries.ts  -  COUNTRY NAME -> { flag ISO code, 3-letter code } LOOKUP
+// (used by the LIVE TxLINE client)
+// =====================================================================================
+// KEYWORDS: lookup table (Record<string, Country>), normalisation (trim + lowercase), graceful
+// fallback (derived code, no flag).
+// CROSS-Q: WHY a table?  A: the live feed gives only team NAMES; the UI needs a flagcdn ISO code
+// and a short code. WHY a fallback?  A: unknown countries must still render (a code chip instead of
+// a broken image).
 /**
  * Maps national-team names (as TxLINE returns them) to a flagcdn ISO code and a
  * short 3-letter code, so live fixtures render with real flags. Falls back to a
  * derived code (and no flag) for anything not listed.
  */
 
+// Country shape: iso for flagcdn and the 3-letter display code.
 interface Country {
+  // Examples: 'br' (Brazil), 'gb-eng' (England uses a sub-national flag code).
   iso: string; // flagcdn code (e.g. "br", "gb-eng")
   code: string; // 3-letter display code
 }
 
+// MAP keys are LOWERCASE names so lookup is case-insensitive. Aliases (usa / united states, korea
+// republic / south korea) map to the same entry.
 const MAP: Record<string, Country> = {
   argentina: { iso: "ar", code: "ARG" },
   australia: { iso: "au", code: "AUS" },
@@ -63,10 +76,16 @@ const MAP: Record<string, Country> = {
   wales: { iso: "gb-wls", code: "WAL" },
 };
 
+// resolveCountry(name): always returns something renderable.
 export function resolveCountry(name: string): Country {
+  // Normalise (trim + lowercase) and look it up.
   const hit = MAP[name.trim().toLowerCase()];
+  // Known country -> return the entry.
   if (hit) return hit;
   // Fallback: derive a 3-letter code, no flag (Flag component shows the code).
+  // Unknown: strip non-letters, take 3 chars, uppercase (e.g. 'New Zealand' -> 'NEW'); 'UNK' if
+  // nothing is left.
   const code = name.replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase() || "UNK";
+  // iso '' tells <Flag> to draw a text chip instead of requesting an image.
   return { iso: "", code };
 }
